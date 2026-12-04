@@ -13,27 +13,6 @@ filters, fetching from a URL, reports) works from the first run — your job is
 to DIAGNOSE and FIX it, not to write it from scratch. The instructions are in
 English.
 
-> **Original Polish version verified 2026-11** on: macOS (Docker Desktop),
-> Python 3.14.10 (the application also ran on 3.11), fastapi 0.162.0,
-> starlette 1.10.0, uvicorn 0.54.0, httpx 0.28.1, pillow 13.0.0, memray 1.20.0,
-> py-spy 0.4.2, pyroscope-io 1.4.0, snakeviz 2.2.2, grafana/pyroscope 2.4.2,
-> nginx 1.30 (origin), alpine 3.24. The numbers in the exercises come from a
-> single machine (14 cores) — they are orders of magnitude and ratios, not
-> values to reproduce to the millisecond. This verification covers the original
-> Polish version.
->
-> **English edition verified 2026-11-17** from a fresh clone of the `english`
-> branch on macOS (Docker Desktop, 15.6 GiB), **Python 3.11.17** (the minimum
-> supported version; the Python 3.14 walk-through was done earlier during the
-> translation), same pinned package and image versions as above. Result: the
-> generated corpus is byte-identical to the original (340 files, SHA-256), the
-> unfinished skeleton fails all 16 checks without errors, the reference
-> solutions pass `check.py --all` 16/16 twice, and the skeleton fails 16/16
-> again after restoring it with a clean profile window. Limits: one machine
-> (macOS, not Linux), no `sudo`; the exercise 2 and 10 py-spy steps ran in a
-> Linux container with `SYS_PTRACE`, as the README describes; the optional
-> free-threaded `3.14t` step of exercise 10 also ran (3.06 s with 4 threads).
-
 The emphasis is on theory and clear explanations of concepts — start with
 `exercises/00-theory.md`, read `exercises/NNa-*.md` before the blocks, and look
 up definitions in `exercises/glossary.md`.
