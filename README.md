@@ -12,14 +12,6 @@ Grafana Pyroscope. Uczysz się przez robienie — warstwa profilowania
 z URL, raporty) działa od pierwszego uruchomienia — Twoim zadaniem jest ją
 DIAGNOZOWAĆ i NAPRAWIAĆ, nie pisać od zera. Instrukcje po polsku.
 
-> **Kurs zweryfikowany 2026-11** na: macOS (Docker Desktop), Python 3.14.10
-> (aplikacja uruchomiona też na 3.11), fastapi 0.162.0, starlette 1.10.0,
-> uvicorn 0.54.0, httpx 0.28.1, pillow 13.0.0, memray 1.20.0, py-spy 0.4.2,
-> pyroscope-io 1.4.0, snakeviz 2.2.2, grafana/pyroscope 2.4.2, nginx 1.30
-> (origin), alpine 3.24. Liczby w ćwiczeniach pochodzą z jednej maszyny (14
-> rdzeni) — to rzędy wielkości i stosunki, nie wartości do powtórzenia co do
-> milisekundy.
-
 Nacisk na teorię i jasne tłumaczenie pojęć — zacznij od `exercises/00-teoria.md`,
 przed blokami czytaj `exercises/NNa-*.md`, definicje szukaj w `slownik.md`.
 
