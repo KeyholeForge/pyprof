@@ -176,6 +176,14 @@ overload the target server or your own resources. → ex. 12-13.
 direct data), without recursively counting the contents of containers (e.g. without the
 elements of a list/dictionary). → ex. 7-9.
 
+**timeit** — a standard-library module for microbenchmarks (`python -m timeit`):
+it times a statement `-n` times per repeat, does `-r` repeats and reports the
+fastest repeat divided by `-n` (the best time per loop, not an average across
+repeats); the setup (`-s`) runs before each repeat and is not timed; automatic
+cyclic GC is off during timing by default. It answers "how long does this snippet take in
+isolation", not "how much does it cost in a request". → ex. 6 (and the reading
+`04a-cpu-internals.md`, "Microbenchmark pitfalls").
+
 **tracemalloc** — a built-in Python module for tracking memory allocations with
 attribution to a place in the code (file+line); `tracemalloc.start()`,
 `tracemalloc.take_snapshot().statistics("lineno")`. → ex. 7.

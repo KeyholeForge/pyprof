@@ -175,3 +175,45 @@ mode) and the disk exercise 14.
    the GIL, this CPU profile (`gil_only=True`) could barely show it — measure
    the request timings (step 3) and use a wall-clock profile (exercise 11)
    instead.
+
+## Exercise 6 — Microbenchmarks
+
+1. With automatic cyclic GC on, a collection can start during the timed loop
+   and its work then counts towards the time; switching it off makes runs more
+   comparable. But a collection is triggered by net allocations of container
+   objects — often the measured code's own — so its work can be part of the
+   real cost (`04a-cpu-internals.md`, "Microbenchmark pitfalls"). With GC off,
+   code that creates many container objects that stay alive or form reference
+   cycles can look faster than it will be in the application. Reference
+   counting still runs: short-lived objects without cycles are freed
+   immediately either way. If that cost belongs to what you measure, switch the
+   GC on in the setup (`-s "import gc; gc.enable()"` together with the rest of
+   your setup) and note that choice.
+2. A microbenchmark times ONLY the call of one function on an already decoded
+   image. The request time from exercise 5 (step 3) also includes the upload
+   lookup, JPEG decoding, the RGB conversion, JPEG encoding, writing the result
+   file (with `fsync` after every chunk, F4), HTTP, and under load also queueing
+   and contention for the GIL, connections and the disk. The Pyroscope CPU
+   profile does not measure elapsed request time: with
+   `oncpu=True, gil_only=True` it estimates where CPU time is spent from
+   samples of threads holding the GIL. It does not measure waiting time and
+   misses native work while Pillow has released the GIL. Three different
+   views, three different numbers; none of them replaces the others.
+3. No. In your microbenchmark the accumulator is a local variable of the
+   function that `timeit` builds, so CPython can often extend the string in
+   place without copying the text built so far (an optimization, not a
+   language guarantee — `04a-cpu-internals.md`). That does not guarantee a
+   cost per line independent of the length of the result: an append can
+   still copy the whole prefix, for example when the buffer has to move or
+   when the appended line needs a wider Unicode representation. If every append
+   copies the growing prefix — for example when a second reference to the
+   string being built exists (exercise 9, ★ Bonus B, `concat_keep`), when the
+   accumulator is a global variable or an attribute, or when you concatenate
+   `bytes` — then with lines of similar length the total copying work is
+   quadratic in the number of lines. The ratio of the two versions need not
+   grow between 500 and 100,000 lines; compare the two cases using your
+   measurements. Whether
+   a difference matters is decided by its absolute value next to the rest of
+   the work in the request (in exercise 9 every report row also opens an image
+   file), not by the ratio: look at the absolute difference you wrote down for
+   500 lines (µs) and for 100,000 lines (ms).
