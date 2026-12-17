@@ -238,11 +238,14 @@ def check_ex07() -> str:
     if first["status"] != 200:
         raise Fail(f"GET /debug/memory → HTTP {first['status']}, oczekiwano 200")
     resp = _http_json("GET", f"{APP_BASE_URL}/debug/memory")
+    if resp["status"] != 200:
+        raise Fail(f"Drugie GET /debug/memory → HTTP {resp['status']}, oczekiwano 200")
     top = resp["body"].get("top_allocations", [])
     if not top:
         raise Fail(
-            "GET /debug/memory zwróciło pustą listę top_allocations — "
-            "tracemalloc nie działa (start_memory_tracking() powinno być wołane w lifespan)."
+            "Drugie GET /debug/memory zwróciło pustą listę top_allocations — "
+            "get_memory_snapshot() powinno przy pierwszym wywołaniu włączyć śledzenie "
+            "(start_memory_tracking()), a gdy śledzenie działa, zrobić migawkę."
         )
     if not {"file", "line", "size_kb", "count"} <= set(top[0]):
         raise Fail(f"Pozycja top_allocations ma złe pola: {top[0]}")

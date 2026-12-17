@@ -215,3 +215,40 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    w żądaniu (w ćwiczeniu 9 każdy wiersz raportu otwiera też plik obrazu),
    a nie iloraz: spójrz na zanotowaną różnicę bezwzględną dla 500 linii (µs)
    i dla 100 000 linii (ms).
+
+## Ćwiczenie 7 — tracemalloc
+
+1. `tracemalloc` zapisuje TYLKO bloki przydzielone (albo zmienione
+   w rozmiarze) PO wywołaniu `start()`. Włączenie śledzenia nie dopisuje
+   wstecz bloków, które już istnieją (np. z zaimportowanych modułów): nie
+   mają zapisanego miejsca powstania, więc `take_snapshot()` ich nie
+   obejmuje — chyba że taki blok po `start()` zmieni rozmiar przez śledzony
+   alokator; wtedy może się pojawić w linii zmiany rozmiaru.
+2. Pierwsze wywołanie na świeżym procesie nie pokaże nic (`top_allocations: []`
+   i `note`): samo włącza śledzenie, a przed nim nic nie zapisywano (samo
+   `take_snapshot()` przy wyłączonym śledzeniu zgłosiłoby błąd; pustą listę
+   zwraca Twoja implementacja, a endpoint umieszcza ją w `top_allocations`
+   i dodaje `note`). Jeśli `PIXELFORGE_TRACEMALLOC=1` włączyło śledzenie
+   w `lifespan` (po zaimportowaniu modułów aplikacji), pierwsza migawka może
+   już pokazać żywe śledzone bloki przydzielone później, w tym alokacje
+   wykonane podczas późniejszych importów. Włączenie śledzenia nie dopisuje
+   wstecz wcześniejszych alokacji (poza blokiem później zmienionym
+   w rozmiarze, zob. odpowiedź 1). Aby śledzić importy sprzed `lifespan`,
+   włącz śledzenie przy starcie interpretera (`PYTHONTRACEMALLOC=1` albo
+   `python -X tracemalloc`).
+3. Pokazałoby ZMIANĘ netto w każdej linii między dwoma momentami
+   (`size_diff`, `count_diff`, dodatnie albo ujemne) zamiast wszystkiego, co
+   nadal żyje. Łatwiej wtedy zauważyć coś, co stale rośnie, bo linie stałe
+   (start, jednorazowe alokacje) mają różnicę bliską zera. Różnica zero nie
+   znaczy, że w międzyczasie nic nie przydzielono ani nie zwolniono — tylko
+   że zmiana netto jest zerowa.
+4. Z pojedynczego wyniku nie wiesz. Migawka pokazuje śledzone bloki żywe
+   w tej chwili, pogrupowane według linii alokacji; jeden odczyt nie odróżnia
+   bufora żądania, które jeszcze trwa, od bloku trzymanego na stałe. Jeśli dwa
+   odczyty zrobione po zakończeniu ruchu pokazują, że `size_kb` i `count` tej
+   linii rosną, bloki z tej linii przeżywają żądania, które je przydzieliły,
+   więc coś trzyma do nich referencje. Kto je trzyma, odczytujesz z kodu:
+   `THUMBNAIL_CACHE[cache_key] = data` w `get_thumbnail` zachowuje każdą
+   wygenerowaną miniaturę, a cache nie ma limitu (wada W1, ćwiczenie 8).
+   `count` to liczba śledzonych bloków z tej linii, nie liczba wpisów cache
+   (`len(THUMBNAIL_CACHE)`).

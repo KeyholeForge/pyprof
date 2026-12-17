@@ -41,7 +41,7 @@ Po ukończeniu kursu umiesz:
 | 5   | `exercises/05.md`                     | ~30 min | Diagnoza i naprawa naiwnego filtra CPU (W2) |
 | 6   | `exercises/06.md`                     | ~25 min | Mikrobenchmarki (`timeit`) + mini-incydent CPU (koniec bloku B) |
 | —   | `exercises/06a-pamiec-cpythona.md`    | ~15 min | **Czytanka:** pamięć CPythona od środka; cache / wyciek / zaległa praca (przed blokiem C) |
-| 7   | `exercises/07.md`                     | ~25 min | `tracemalloc` przez `/debug/memory` (narzut ×11) |
+| 7   | `exercises/07.md`                     | ~30 min | `tracemalloc` przez `/debug/memory` i koszt śledzenia |
 | 8   | `exercises/08.md`                     | ~40 min | RSS, tracemalloc i memray — diagnoza i naprawa cache miniatur bez limitu (W1) |
 | 9   | `exercises/09.md`                     | ~60 min | Prawdziwy wyciek pamięci (W1b): graf per żądanie w globalnej szynie — test „to samo żądanie × N”, tracemalloc/memray, `gc.get_referrers`, dwie naprawy + mini-incydent cache czy wyciek (koniec bloku C); ★ W7 |
 | —   | `exercises/09a-wspolbieznosc-gil-asyncio.md` | ~15 min | **Czytanka:** GIL, wątki, asyncio; „liczymy czy czekamy?" (przed blokiem D) |

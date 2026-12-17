@@ -30,9 +30,9 @@ PYROSCOPE_APPLICATION_NAME = os.environ.get(
 # PYROSCOPE_WALL=1 → wall-clock (oncpu=False, gil_only=False), inaczej CPU.
 PYROSCOPE_WALL = os.environ.get("PYROSCOPE_WALL", "0") == "1"
 
-# tracemalloc spowalnia aplikację (pomiar: filtr sepia ~11x wolniejszy, bo każda
-# alokacja jest śledzona), więc domyślnie jest WYŁĄCZONE. PIXELFORGE_TRACEMALLOC=1
-# włącza je od startu procesu; inaczej startuje przy pierwszym GET /debug/memory.
+# tracemalloc spowalnia kod, który robi dużo alokacji Pythona (ćwiczenie 7
+# mierzy to na filtrze sepia), więc domyślnie jest WYŁĄCZONE. PIXELFORGE_TRACEMALLOC=1
+# włącza je przy starcie aplikacji; inaczej startuje przy pierwszym GET /debug/memory.
 TRACEMALLOC = os.environ.get("PIXELFORGE_TRACEMALLOC", "0") == "1"
 
 ORIGIN_BASE_URL = os.environ.get("ORIGIN_BASE_URL", "http://127.0.0.1:8041")
