@@ -176,6 +176,15 @@ nie przeciążyć serwera docelowego ani własnych zasobów. → ćw. 12-13.
 dane bezpośrednie), bez rekursywnego liczenia zawartości kontenerów (np. bez
 elementów listy/słownika). → ćw. 7-9.
 
+**timeit** — moduł biblioteki standardowej do mikrobenchmarków
+(`python -m timeit`): mierzy instrukcję `-n` razy w jednym powtórzeniu, robi
+`-r` powtórzeń i podaje czas najszybszego powtórzenia podzielony przez `-n`
+(najlepszy czas na pętlę, nie średnią z powtórzeń); setup (`-s`) wykonuje się
+przed każdym powtórzeniem i nie jest mierzony; automatyczny cykliczny GC
+jest domyślnie wyłączony na czas pomiaru. Odpowiada na pytanie „ile trwa ten fragment
+w izolacji”, a nie „ile kosztuje w żądaniu”. → ćw. 6 (i czytanka
+`04a-cpu-od-srodka.md`, „Pułapki mikrobenchmarków”).
+
 **tracemalloc** — wbudowany moduł Pythona do śledzenia alokacji pamięci z
 przypisaniem do miejsca w kodzie (plik+linia); `tracemalloc.start()`,
 `tracemalloc.take_snapshot().statistics("lineno")`. → ćw. 7.

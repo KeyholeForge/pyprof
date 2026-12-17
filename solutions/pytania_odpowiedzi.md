@@ -174,3 +174,44 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    klasę wady. Gdyby wolna część była kodem natywnym zwalniającym GIL, ten
    profil CPU (`gil_only=True`) mógłby jej prawie nie pokazać — zmierz czasy
    żądań (krok 3) i użyj profilu wall-clock (ćwiczenie 11).
+
+## Ćwiczenie 6 — Mikrobenchmarki
+
+1. Przy włączonym automatycznym cyklicznym GC zbieranie może ruszyć w trakcie
+   mierzonej pętli i wtedy jego praca wlicza się do czasu; wyłączenie GC
+   sprawia, że przebiegi łatwiej porównać. Ale zbieranie uruchamia nadwyżka
+   alokacji obiektów-kontenerów — często alokacji samego mierzonego kodu — więc
+   jego praca może być częścią rzeczywistego kosztu (`04a-cpu-od-srodka.md`,
+   „Pułapki mikrobenchmarków”). Przy wyłączonym GC kod tworzący wiele
+   kontenerów, które zostają przy życiu albo tworzą cykle referencji, może
+   wyglądać na szybszy, niż będzie w aplikacji. Zliczanie referencji działa
+   dalej: krótko żyjące obiekty bez cykli i tak są zwalniane od razu. Jeśli
+   ten koszt należy do tego, co mierzysz, włącz GC w setupie
+   (`-s "import gc; gc.enable()"` razem z resztą setupu) i zanotuj ten wybór.
+2. Mikrobenchmark mierzy TYLKO wywołanie jednej funkcji na już zdekodowanym
+   obrazie. Czas żądania z ćwiczenia 5 (krok 3) obejmuje też odnalezienie
+   uploadu, dekodowanie JPEG, konwersję do RGB, kodowanie JPEG, zapis pliku
+   wyniku (z `fsync` po każdym fragmencie, W4), HTTP, a pod obciążeniem także
+   kolejkowanie i rywalizację o GIL, połączenia i dysk. Profil CPU
+   w Pyroscope nie mierzy czasu żądania: przy `oncpu=True, gil_only=True`
+   szacuje podział czasu CPU z próbek wątków trzymających GIL. Nie mierzy
+   czasu czekania i pomija pracę natywną, którą Pillow wykonuje po zwolnieniu
+   GIL. Trzy różne widoki, trzy różne liczby; żaden nie zastępuje
+   pozostałych.
+3. Nie. W Twoim mikrobenchmarku akumulator jest zmienną lokalną funkcji, którą
+   buduje `timeit`, więc CPython często może powiększyć napis w miejscu, bez
+   kopiowania dotychczasowego tekstu (optymalizacja, nie gwarancja języka —
+   `04a-cpu-od-srodka.md`). Nie gwarantuje to kosztu jednej linii
+   niezależnego od długości wyniku: dopisanie może nadal skopiować cały
+   dotychczasowy tekst, np. gdy trzeba przenieść bufor albo dopisywana linia wymaga
+   szerszej reprezentacji Unicode. Jeśli każde dopisanie kopiuje narastający
+   tekst — np. gdy do budowanego napisu istnieje druga referencja (ćwiczenie
+   9, ★ Bonus B, `concat_keep`), gdy akumulator jest zmienną globalną albo
+   atrybutem, albo gdy sklejasz `bytes` — to przy liniach podobnej długości
+   łączny koszt kopiowania jest kwadratowy względem liczby linii. Iloraz
+   obu wersji nie musi rosnąć między 500 a 100 000 linii; porównaj te dwa
+   przypadki na podstawie swoich pomiarów. O tym, czy
+   różnica ma znaczenie, decyduje jej wartość bezwzględna na tle reszty pracy
+   w żądaniu (w ćwiczeniu 9 każdy wiersz raportu otwiera też plik obrazu),
+   a nie iloraz: spójrz na zanotowaną różnicę bezwzględną dla 500 linii (µs)
+   i dla 100 000 linii (ms).
