@@ -41,7 +41,7 @@ After finishing the course you can:
 | 5   | `exercises/05.md`                     | ~30 min | Diagnosing and fixing a naive CPU filter (F2) |
 | 6   | `exercises/06.md`                     | ~25 min | Microbenchmarks (`timeit`) + CPU mini-incident (end of block B) |
 | —   | `exercises/06a-cpython-memory.md`     | ~15 min | **Reading:** CPython memory internals; cache / leak / backlog (before block C) |
-| 7   | `exercises/07.md`                     | ~25 min | `tracemalloc` via `/debug/memory` (×11 overhead) |
+| 7   | `exercises/07.md`                     | ~30 min | `tracemalloc` via `/debug/memory` and the cost of tracking |
 | 8   | `exercises/08.md`                     | ~40 min | RSS, tracemalloc and memray — diagnosing and fixing an unbounded thumbnail cache (F1) |
 | 9   | `exercises/09.md`                     | ~60 min | A true memory leak (F1b): a graph per request in a global event bus — the "same request × N" test, tracemalloc/memray, `gc.get_referrers`, two fixes + a cache-or-leak mini-incident (end of block C); ★ F7 |
 | —   | `exercises/09a-concurrency-gil-asyncio.md` | ~15 min | **Reading:** the GIL, threads, asyncio; "are we computing or waiting?" (before block D) |

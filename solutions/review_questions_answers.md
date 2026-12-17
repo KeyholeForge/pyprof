@@ -217,3 +217,40 @@ mode) and the disk exercise 14.
    the work in the request (in exercise 9 every report row also opens an image
    file), not by the ratio: look at the absolute difference you wrote down for
    500 lines (µs) and for 100,000 lines (ms).
+
+## Exercise 7 — tracemalloc
+
+1. `tracemalloc` records ONLY blocks allocated (or resized) AFTER `start()`
+   was called. Starting it does not go back and record blocks that already
+   exist (e.g. from imported modules): they have no recorded origin, so
+   `take_snapshot()` does not include them — unless such a block is resized
+   through a traced allocator after `start()`; then it can appear at the line
+   of the resize.
+2. The first call on a fresh process shows nothing (`top_allocations: []`
+   and a `note`): the call itself turns tracing on, and nothing was recorded
+   before it (`take_snapshot()` alone would raise an error while tracing is
+   off; the empty list is what your implementation returns, and the endpoint
+   wraps it in `top_allocations` and adds a `note`). If
+   `PIXELFORGE_TRACEMALLOC=1` started tracing in `lifespan` (after the
+   application's modules were imported), the first snapshot can already show
+   live traced blocks allocated afterward, including allocations made during
+   later imports. Enabling tracing does not retroactively record earlier
+   allocations (except a block resized later, see answer 1). To track the
+   imports before `lifespan`, enable tracing at interpreter startup
+   (`PYTHONTRACEMALLOC=1` or `python -X tracemalloc`).
+3. It would show the net CHANGE per line between two moments (`size_diff`,
+   `count_diff`, positive or negative) instead of everything still alive.
+   That makes something that keeps growing easier to spot, because lines
+   that stay constant (startup, one-time allocations) get a difference near
+   zero. A difference of zero does not mean that nothing was allocated or
+   freed in between — only that the net change is zero.
+4. From a single result you cannot tell. A snapshot shows the traced blocks
+   alive at that moment, grouped by allocation line; one reading does not
+   distinguish a buffer of a request still in progress from a block kept for
+   good. If two readings taken after the traffic has finished show the
+   line's `size_kb` and `count` going up, blocks from this line outlive the
+   requests that allocated them, so something keeps references to them. Who
+   holds them, you read from the code: `THUMBNAIL_CACHE[cache_key] = data` in
+   `get_thumbnail` keeps every generated thumbnail, and the cache has no
+   limit (flaw F1, exercise 8). `count` is the number of traced blocks from
+   this line, not the number of cache entries (`len(THUMBNAIL_CACHE)`).

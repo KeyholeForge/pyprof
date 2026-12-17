@@ -30,9 +30,9 @@ PYROSCOPE_APPLICATION_NAME = os.environ.get(
 # PYROSCOPE_WALL=1 -> wall-clock (oncpu=False, gil_only=False), otherwise CPU.
 PYROSCOPE_WALL = os.environ.get("PYROSCOPE_WALL", "0") == "1"
 
-# tracemalloc slows the application down (measured: the sepia filter is ~11x
-# slower, because every allocation is tracked), so it is OFF by default.
-# PIXELFORGE_TRACEMALLOC=1 turns it on from process start; otherwise it starts
+# tracemalloc slows down code that makes many Python allocations (exercise 7
+# measures it on the sepia filter), so it is OFF by default.
+# PIXELFORGE_TRACEMALLOC=1 turns it on at application start; otherwise it starts
 # on the first GET /debug/memory.
 TRACEMALLOC = os.environ.get("PIXELFORGE_TRACEMALLOC", "0") == "1"
 

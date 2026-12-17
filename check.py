@@ -239,11 +239,14 @@ def check_ex07() -> str:
     if first["status"] != 200:
         raise Fail(f"GET /debug/memory → HTTP {first['status']}, expected 200")
     resp = _http_json("GET", f"{APP_BASE_URL}/debug/memory")
+    if resp["status"] != 200:
+        raise Fail(f"Second GET /debug/memory → HTTP {resp['status']}, expected 200")
     top = resp["body"].get("top_allocations", [])
     if not top:
         raise Fail(
-            "GET /debug/memory returned an empty top_allocations list — "
-            "tracemalloc is not running (start_memory_tracking() should be called in lifespan)."
+            "The second GET /debug/memory returned an empty top_allocations list — "
+            "get_memory_snapshot() should start tracking on the first call "
+            "(start_memory_tracking()) and take a snapshot once tracking is on."
         )
     if not {"file", "line", "size_kb", "count"} <= set(top[0]):
         raise Fail(f"A top_allocations entry has the wrong fields: {top[0]}")
