@@ -25,11 +25,11 @@ FILTERS = ("grayscale", "blur", "sepia")
 # with no size limit, no TTL and no eviction at all (LRU or otherwise). Every new
 # (image_id, size) combination adds an entry that is never removed — under
 # loadgen traffic (random corpus images × different thumbnail sizes) the
-# process RSS grows monotonically. Visible in `memray flamegraph --leaks` as
-# unreleased allocations in this module and in GET /debug/memory (exercise 07).
-# The fixed version (for example functools.lru_cache with maxsize, or a cache
-# with a TTL): there is no separate snippets file — it is discussed in the text
-# of exercise 08.
+# process RSS may keep growing. Look for these allocations in this module with
+# `memray flamegraph --leaks` and in GET /debug/memory (exercise 07).
+# The fix (a limit on the number of entries with eviction, for example LRU):
+# exercise 08 and solutions/images_snippets.py. A TTL limits how long an entry
+# remains valid, not how many entries can coexist.
 THUMBNAIL_CACHE: dict[tuple[str, int], bytes] = {}
 
 

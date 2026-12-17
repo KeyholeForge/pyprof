@@ -254,3 +254,62 @@ mode) and the disk exercise 14.
    `get_thumbnail` keeps every generated thumbnail, and the cache has no
    limit (flaw F1, exercise 8). `count` is the number of traced blocks from
    this line, not the number of cache entries (`len(THUMBNAIL_CACHE)`).
+
+## Exercise 8 — memray and an unbounded cache
+
+1. Without the flag, the memray flame graph shows the traced allocations
+   alive at the moment of peak traced memory during the capture (memray's
+   high-water mark); allocations freed before that moment are not in it.
+   `--leaks` shows the traced allocations made during the capture and still
+   not freed when it ended. Neither shows a trend: in a leaks report a cache,
+   a true leak, imported modules and memory the allocator keeps for reuse
+   look the same — you tell them apart by what the frame is, by reading the
+   code and by measuring again under controlled traffic.
+2. FIFO evicts by ORDER OF INSERTION, regardless of whether an entry is used
+   often; LRU evicts by LAST USE. The difference matters when some thumbnails
+   are requested much more often than others (e.g. a popular image at 128 px)
+   — LRU keeps the "hot" entries, FIFO might evict them despite frequent use.
+   loadgen draws uniformly, so no key has a higher request probability
+   within a burst — there are no hot thumbnails; this exercise does not
+   compare the hit rates of LRU and FIFO. The limit of 200 is there to bound
+   the number of entries, not to make the cache effective.
+3. You gain a thread-safe LRU in one line, with hit/miss statistics
+   (`get_thumbnail.cache_info()`); `get_thumbnail(image_id: str, size: int)`
+   has hashable arguments, so the key `(image_id, size)` works. You lose
+   direct access: there is no `THUMBNAIL_CACHE` to inspect (no
+   `len(THUMBNAIL_CACHE)` for the Bonus) and no way to drop a single entry —
+   only `cache_clear()` for all of them. The key is exactly the call
+   arguments, so if the function ever got an unhashable argument, or
+   arguments that mean the same thumbnail but compare differently, the
+   decorator would no longer fit. Simultaneous misses for the same key can
+   compute the thumbnail twice, just like with the hand-written version (its
+   lock guards only the cache operations). Both bound the number of entries,
+   not their bytes. The decorator replaces `THUMBNAIL_CACHE`: remove the dict
+   from the function body, otherwise it keeps growing underneath. For the
+   Bonus, read `get_thumbnail.cache_info().currsize` instead.
+4. Not necessarily. RSS measures the whole process's resident memory. After
+   the fix, the process can still hold entries up to the limit, the rest of
+   its memory (imports, buffers used while decoding images) and memory that
+   the allocators keep for reuse instead of returning it to the system, so
+   RSS may stay above its starting value after a valid fix. You decide with
+   separate checks. The number of entries stays within the limit
+   (`python check.py ex08`, or the Bonus field in the running application) —
+   that is the check of the fix itself. Under the same generator settings,
+   record whether RSS levels off and whether the visible `size_kb` and
+   `count` of the allocation line still change between readings, and note
+   missing rows separately; none of these readings proves the entry limit.
+5. Both can appear as growing RSS, but a cache grows with *new keys* (the number of
+   entries follows the distinct keys), while a true leak grows with *the
+   amount of work*, identical requests included. The experiment: in
+   completed batches, repeat one existing request (one image ID at one size)
+   many times and, separately, send requests with new keys; after each batch
+   read the number of entries (the Bonus field) and the live objects, traced
+   blocks or outstanding native allocations. For this cache the repeats add
+   no entries and new keys do
+   (before the fix). If the number of live objects keeps rising after each
+   completed batch of identical work, with nothing queued, investigate a
+   leak. It is a clue, not a verdict on its own (`06a-cpython-memory.md`):
+   identical requests can also feed a backlog (watch the queue length during
+   and after traffic), and a leak can sit on a path
+   your requests never take. Our F1 is a cache without a limit; the true
+   leak (F1b) is in exercise 9.
