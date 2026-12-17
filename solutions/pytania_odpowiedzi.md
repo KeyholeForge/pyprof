@@ -252,3 +252,64 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    wygenerowaną miniaturę, a cache nie ma limitu (wada W1, ćwiczenie 8).
    `count` to liczba śledzonych bloków z tej linii, nie liczba wpisów cache
    (`len(THUMBNAIL_CACHE)`).
+
+## Ćwiczenie 8 — memray i cache bez limitu
+
+1. Bez tej flagi flamegraf memray pokazuje śledzone alokacje żywe w chwili
+   szczytu śledzonej pamięci w czasie nagrania (high-water mark memray);
+   alokacji zwolnionych przed tą chwilą w nim nie ma. `--leaks` pokazuje
+   śledzone alokacje wykonane w czasie nagrania i nadal niezwolnione, gdy
+   się skończyło. Żaden z nich nie pokazuje trendu: w raporcie wycieków cache,
+   prawdziwy wyciek, importowane moduły i pamięć, którą alokator trzyma do
+   ponownego użycia, wyglądają tak samo — rozróżniasz je po tym, czym jest
+   ramka, czytając kod i mierząc ponownie przy kontrolowanym ruchu.
+2. FIFO usuwa według KOLEJNOŚCI DODANIA, niezależnie od tego, czy wpis jest
+   często używany; LRU usuwa według OSTATNIEGO UŻYCIA. Różnica ma znaczenie,
+   gdy pewne miniatury są odpytywane dużo częściej niż inne (np. popularny
+   obraz w rozmiarze 128px) — LRU zatrzyma "gorące" wpisy, FIFO mogłoby je
+   wyrzucić mimo częstego użycia. loadgen losuje jednostajnie, więc żaden
+   klucz nie ma większego prawdopodobieństwa żądania w obrębie serii — nie ma
+   gorących miniatur; w tym ćwiczeniu nie porównujemy współczynników trafień
+   LRU i FIFO. Limit 200 jest po to, żeby ograniczyć liczbę wpisów, a nie
+   żeby cache był skuteczny.
+3. Zyskujesz bezpieczne wątkowo LRU w jednej linii, ze statystyką trafień
+   i chybień (`get_thumbnail.cache_info()`); `get_thumbnail(image_id: str,
+   size: int)` ma hashowalne argumenty, więc klucz `(image_id, size)`
+   działa. Tracisz bezpośredni dostęp: nie ma `THUMBNAIL_CACHE` do
+   podejrzenia (nie ma `len(THUMBNAIL_CACHE)` do Bonusu) ani sposobu na
+   usunięcie jednego wpisu — jest tylko `cache_clear()` dla wszystkich.
+   Kluczem są dokładnie argumenty wywołania, więc gdyby funkcja dostała
+   kiedyś argument niehashowalny albo argumenty oznaczające tę samą
+   miniaturę, ale porównujące się jako różne, dekorator przestałby pasować.
+   Jednoczesne chybienia dla tego samego klucza mogą policzyć miniaturę
+   dwa razy, tak samo jak w wersji ręcznej (jej blokada chroni tylko
+   operacje na cache). Oba sposoby ograniczają liczbę wpisów, nie ich bajty.
+   Dekorator zastępuje `THUMBNAIL_CACHE`: usuń słownik z ciała funkcji,
+   inaczej dalej rośnie pod spodem. Do Bonusu odczytaj wtedy
+   `get_thumbnail.cache_info().currsize`.
+4. Niekoniecznie. RSS mierzy pamięć rezydentną całego procesu. Po naprawie
+   proces nadal może trzymać wpisy do limitu, resztę swojej pamięci (importy,
+   bufory używane przy dekodowaniu obrazów) i pamięć, którą alokatory
+   zachowują do ponownego użycia, zamiast oddać ją systemowi, więc po
+   poprawnej naprawie RSS może zostać powyżej wartości startowej. Rozstrzygasz
+   osobnymi kontrolami. Liczba wpisów mieści się w limicie
+   (`python check.py ex08` albo pole z Bonusu w działającej aplikacji) — to
+   jest sprawdzenie samej naprawy. Przy tych samych ustawieniach generatora
+   zapisz, czy RSS się wypłaszcza i czy widoczne `size_kb` i `count` linii
+   alokacji nadal zmieniają się między odczytami, a brak wiersza zaznacz
+   osobno; żaden z tych odczytów nie dowodzi limitu wpisów.
+5. Oba mogą wyglądać jak rosnący RSS, ale cache rośnie od *nowych kluczy* (liczba
+   wpisów idzie za różnymi kluczami), a prawdziwy wyciek od *ilości pracy*,
+   także identycznych żądań. Eksperyment: w zakończonych porcjach powtarzaj
+   wiele razy jedno istniejące żądanie (jedno ID obrazu w jednym rozmiarze),
+   a osobno wysyłaj żądania z nowymi kluczami; po każdej porcji odczytaj
+   liczbę wpisów (pole z Bonusu) i żywe obiekty, śledzone bloki albo
+   niezwolnione alokacje natywne.
+   W tym cache powtórzenia nie dokładają wpisów, a nowe klucze dokładają
+   (przed naprawą). Jeśli liczba żywych obiektów rośnie po każdej
+   zakończonej porcji identycznej pracy, gdy nic nie czeka w kolejce, zbadaj
+   wyciek. To wskazówka, a nie sam werdykt (`06a-pamiec-cpythona.md`):
+   identyczne żądania mogą też zasilać zaległą pracę (patrz na długość
+   kolejki podczas ruchu i po nim), a wyciek może siedzieć
+   na ścieżce, której twoje żądania nie dotykają. Nasze W1 to cache bez
+   limitu; prawdziwy wyciek (W1b) jest w ćwiczeniu 9.

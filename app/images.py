@@ -25,10 +25,10 @@ FILTERS = ("grayscale", "blur", "sepia")
 # bez limitu rozmiaru, bez TTL, bez żadnej evikcji (LRU czy inne). Każda nowa
 # kombinacja (image_id, size) dokłada wpis, który nigdy nie jest usuwany — pod
 # obciążeniem loadgenu (losowe obrazy z korpusu × różne rozmiary miniatur) RSS
-# procesu rośnie monotonicznie. Widoczne w `memray flamegraph --leaks` jako
-# nieuwolnione alokacje w tym module oraz w GET /debug/memory (ćwiczenie 07).
-# Naprawiona wersja (np. functools.lru_cache z maxsize, albo cache z TTL):
-# nie ma osobnego pliku fragmentów — omówiona w treści ćwiczenia 08.
+# procesu może stale rosnąć. Szukaj tych alokacji w tym module
+# (`memray flamegraph --leaks`) oraz w GET /debug/memory (ćwiczenie 07).
+# Naprawa (limit liczby wpisów z evikcją, np. LRU): ćwiczenie 08 i
+# solutions/images_fragmenty.py. TTL ogranicza czas ważności wpisu, nie liczbę wpisów.
 THUMBNAIL_CACHE: dict[tuple[str, int], bytes] = {}
 
 

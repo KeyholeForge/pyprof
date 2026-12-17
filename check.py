@@ -252,23 +252,168 @@ def check_ex07() -> str:
     return f"GET /debug/memory → 200, {len(top)} pozycji top_allocations"
 
 
-def check_ex08() -> str:
-    """Ćw. 08: naprawa wycieku THUMBNAIL_CACHE (W1) + memray --leaks."""
-    html = _read_artifact("ex08_leak.html")
-    if "images.py" not in html:
-        raise Fail("profiles/ex08_leak.html nie zawiera 'images.py' — to nie jest raport memray z pixelforge.")
-    src = _read(APP_DIR / "images.py")
-    # Uwaga: NIE sprawdzamy samych słów-kluczy typu "TTL"/"lru_cache" — one
-    # występują też w docstringu THUMBNAIL_CACHE jako OPIS możliwej naprawy
-    # (fałszywy PASS na niezmienionym kodzie). Szukamy konkretnych funkcji,
-    # które faktycznie implementują evikcję (patrz solutions/images_fragmenty.py).
-    if "_cache_get" not in src or "_cache_put" not in src:
+def _thumbnail_cache_limit(images) -> int:
+    """Zadeklarowana pojemność użytego wariantu.
+
+    Przy functools.lru_cache na get_thumbnail: maxsize dekoratora
+    (MAX_THUMBNAIL_CACHE_ITEMS jest wtedy pomijane). Przy ręcznym słowniku:
+    MAX_THUMBNAIL_CACHE_ITEMS.
+    """
+    info = getattr(images.get_thumbnail, "cache_info", None)
+    if callable(info):
+        limit, source = info().maxsize, "maxsize functools.lru_cache"
+    else:
+        limit, source = getattr(images, "MAX_THUMBNAIL_CACHE_ITEMS", None), "MAX_THUMBNAIL_CACHE_ITEMS"
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
         raise Fail(
-            "app/images.py: nie widać funkcji _cache_get/_cache_put ani innej "
-            "konkretnej implementacji evikcji — THUMBNAIL_CACHE wciąż rośnie "
-            "bez ograniczeń (patrz solutions/images_fragmenty.py)."
+            f"app/images.py nie deklaruje dodatniego limitu cache ({source} = {limit!r}) — zdefiniuj "
+            "MAX_THUMBNAIL_CACHE_ITEMS (krok 7) albo użyj functools.lru_cache(maxsize=N)."
         )
-    return "profiles/ex08_leak.html zapisany; app/images.py ma logikę evikcji cache"
+    return limit
+
+
+def _thumbnail_cache_entries(images) -> int:
+    """Liczba wpisów użytego wariantu.
+
+    Przy functools.lru_cache: cache_info().currsize, a THUMBNAIL_CACHE musi zostać
+    pusty — słownik nadal zapełniany obok dekoratora to drugi cache
+    (odpowiedź 3). Przy ręcznym słowniku: len(THUMBNAIL_CACHE).
+    """
+    cache = getattr(images, "THUMBNAIL_CACHE", None)
+    info = getattr(images.get_thumbnail, "cache_info", None)
+    if callable(info):
+        if cache is not None and len(cache) > 0:
+            raise Fail(
+                f"get_thumbnail używa functools.lru_cache, ale THUMBNAIL_CACHE nadal dostał wpisy ({len(cache)}) "
+                "— przy dekoratorze usuń słownik z ciała funkcji (odpowiedź 3)."
+            )
+        return info().currsize
+    if cache is None:
+        raise Fail("app/images.py: nie ma ani THUMBNAIL_CACHE, ani get_thumbnail.cache_info() — nie da się policzyć wpisów.")
+    return len(cache)
+
+
+def _bounded_thumbnail_cache() -> str:
+    """Wypełnia cache miniatur W PROCESIE check.py i liczy jego wpisy (W1).
+
+    Test jest behawioralny (wywołuje get_thumbnail z większą liczbą różnych kluczy niż
+    limit), więc nie oszuka go nazwa w komentarzu. Dwa opisane warianty testuje
+    osobno: dla functools.lru_cache odczytuje limit i liczbę wpisów dekoratora
+    i sprawdza, czy THUMBNAIL_CACHE nie jest nadal zapełniany; dla ręcznego słownika
+    odczytuje MAX_THUMBNAIL_CACHE_ITEMS i len(THUMBNAIL_CACHE) i sprawdza, który klucz
+    zostaje zastąpiony po zapełnieniu. Obrazy próbne leżą w prywatnym katalogu
+    tymczasowym, więc uploady aplikacji zostają nietknięte.
+    """
+    import importlib
+    import tempfile
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    try:
+        images = importlib.import_module("app.images")
+        from PIL import Image
+    except Exception as exc:  # noqa: BLE001
+        raise Fail(f"Nie można zaimportować app.images: {exc!r}")
+    config = importlib.import_module("app.config")
+    limit = _thumbnail_cache_limit(images)
+    sizes = range(32, 385)  # rozmiary, które losuje loadgen
+    target = max(1000, limit + 200)
+    n_images = -(-target // len(sizes))
+    if n_images > 30:
+        raise Fail(f"Limit cache ({limit}) jest za duży dla tego sprawdzenia (najwyżej ok. 10000 wpisów).")
+    ids = [f"ex08check{i}" for i in range(n_images)]
+    keys = [(image_id, size) for image_id in ids for size in sizes]
+    upload_dir = config.UPLOAD_DIR
+    with tempfile.TemporaryDirectory(prefix="ex08check-") as tmp:
+        config.UPLOAD_DIR = Path(tmp)
+        try:
+            for i, image_id in enumerate(ids):
+                Image.new("RGB", (64, 48), (40 + i, 120, 200)).save(Path(tmp) / f"{image_id}.jpg", format="JPEG")
+            clear = getattr(images.get_thumbnail, "cache_clear", None)
+            if callable(clear):
+                clear()
+            cache = getattr(images, "THUMBNAIL_CACHE", None)
+            if cache is not None:
+                cache.clear()
+            try:
+                first = images.get_thumbnail(*keys[0])
+                for key in keys[1:]:
+                    images.get_thumbnail(*key)
+                again = images.get_thumbnail(*keys[0])
+            except Exception as exc:  # noqa: BLE001
+                raise Fail(f"images.get_thumbnail rzuciło wyjątek: {exc!r}")
+            if again != first:
+                raise Fail("get_thumbnail zwróciło różne bajty dla tego samego (image_id, size).")
+            entries = _thumbnail_cache_entries(images)
+            if entries > limit:
+                raise Fail(
+                    f"Po {len(keys)} różnych kluczach (image_id, size) cache ma {entries} wpisów, "
+                    f"więcej niż jego limit {limit} — nie widać evikcji (patrz solutions/images_fragmenty.py)."
+                )
+            if entries < limit:
+                raise Fail(
+                    f"Po {len(keys)} różnych kluczach (image_id, size) cache ma {entries} wpisów, "
+                    f"mniej niż jego limit {limit} — powinien zapełnić się do limitu, a potem usuwać wpisy."
+                )
+            order = ""
+            manual = not callable(getattr(images.get_thumbnail, "cache_info", None))
+            if manual and isinstance(cache, dict) and limit == 1:
+                # Limit 1: nowy klucz ma zastąpić stary, a nie sam wypaść.
+                cache.clear()
+                images.get_thumbnail(*keys[0])
+                images.get_thumbnail(*keys[1])
+                if keys[1] not in cache or keys[0] in cache or len(cache) != 1:
+                    raise Fail(
+                        "Evikcja zostawia stary wpis: przy limicie 1 nowy klucz powinien zastąpić "
+                        "poprzedni (popitem(last=False) usuwa najdawniej użyty)."
+                    )
+                order = ", zastąpienie sprawdzone"
+            elif manual and isinstance(cache, dict):
+                # LRU: zapełnij do limitu, traf w najstarszy wpis, dodaj nowy klucz: wypada drugi najstarszy.
+                cache.clear()
+                for key in keys[:limit]:
+                    images.get_thumbnail(*key)
+                images.get_thumbnail(*keys[0])
+                images.get_thumbnail(*keys[limit])
+                if keys[limit] not in cache or keys[0] not in cache or keys[1] in cache or len(cache) != limit:
+                    raise Fail(
+                        "Evikcja nie jest LRU: po trafieniu w najstarszy wpis następny nowy klucz "
+                        "powinien usunąć drugi najstarszy, a nie ten właśnie użyty (move_to_end przy trafieniu)."
+                    )
+                order = ", kolejność LRU sprawdzona"
+            return f"{len(keys)} różnych kluczy → wpisów: {entries} (limit {limit}){order}"
+        finally:
+            config.UPLOAD_DIR = upload_dir
+
+
+def _read_memray_leaks_report(name: str) -> str:
+    """Szuka znaczników raportu memray --leaks: tytułu raportu i ścieżki app/images.py.
+
+    Nie weryfikuje stosów alokacji — to sprawdzenie w przeglądarce.
+    """
+    path = PROFILES_DIR / name
+    _file_nonempty(path)
+    html = path.read_text(encoding="utf-8", errors="replace")
+    if not re.search(r"<title>memray - [^<]*report \(memory leaks\)</title>", html):
+        raise Fail(
+            f"profiles/{name} nie jest raportem memray wygenerowanym z --leaks — "
+            "zapisz `memray flamegraph --leaks` z ruchu na miniaturach (stan PRZED naprawą)."
+        )
+    if not re.search(r"app[/\\]+images\.py", html):
+        raise Fail(f"profiles/{name}: raport memray nie wspomina app/images.py.")
+    return html
+
+
+def check_ex08() -> str:
+    """Ćw. 08: naprawa cache THUMBNAIL_CACHE bez limitu (W1) + memray --leaks.
+
+    Sprawdzenie raportu dopasowuje tylko znaczniki (tytuł raportu --leaks i ścieżkę
+    app/images.py); nie weryfikuje stosów alokacji ani nie ustala, kiedy i przy
+    jakim ruchu raport nagrano.
+    """
+    _read_memray_leaks_report("ex08_leak.html")
+    result = _bounded_thumbnail_cache()
+    return f"profiles/ex08_leak.html: znaleziono znaczniki raportu memray --leaks; cache miniatur ograniczony: {result}"
 
 
 def _live_pipeline_growth(requests: int = 30) -> tuple[int, int]:
