@@ -7,8 +7,8 @@ UWAGA (ćwiczenie 09, ★ Bonus B, W7 — wprowadzana instrukcją, nie wszyta na
 w ★ Bonusie B ćwiczenia 09 uczeń ma świadomie ZEPSUĆ funkcję `generate_batch_report`
 poniżej: zamienić budowanie listy + `join()` na konkatenację stringów w pętli
 (`report = ""; report += line + "\\n"`), zmierzyć i zobaczyć w profilu, że to NIE
-jest wąskie gardło: czas raportu to `Image.open()` i I/O (1000 ID: 25,6 ms przy `+=`
-i 25,5 ms przy `join()`), a CPython rozszerza string w miejscu. Wniosek: mikrooptymalizacja
+jest wąskie gardło: czas raportu to `Image.open()` i I/O, a nie sklejanie, a przy lokalnym
+akumulatorze CPython często rozszerza string w miejscu. Wniosek: mikrooptymalizacja
 bez pomiaru nie ma sensu. Zepsuta wersja NIE powinna zostać w repo.
 Patrz solutions/reports_fragmenty.py — obie wersje oraz wyniki pomiaru.
 """

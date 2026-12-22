@@ -59,7 +59,8 @@ osiągalnych przez żywe referencje (np. wpisy w cache bez limitu albo graf
 zarejestrowany w globalnej szynie). → ćw. 7-9.
 
 **gc.get_referrers(obj)** — funkcja zwracająca obiekty, które bezpośrednio
-trzymają `obj`; powtarzana w górę daje łańcuch „kto trzyma" aż do zmiennej
+trzymają `obj`, wśród kontenerów śledzonych przez GC (pomoc w diagnozie, nie
+pełny graf referencji); powtarzana w górę daje łańcuch „kto trzyma" aż do zmiennej
 globalnej modułu. Odpowiada na pytanie, na które nie odpowiadają tracemalloc ani
 memray (te mówią, kto zaalokował). → ćw. 9.
 

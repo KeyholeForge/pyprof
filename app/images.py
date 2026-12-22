@@ -127,7 +127,7 @@ def apply_pipeline(image_id: str, preset: str) -> tuple[bytes, int]:
     kolejne żywe grafy. Wersje naprawione: solutions/pipeline_fragmenty.py.
     """
     path = _image_path(image_id)
-    pipe = pipeline.FilterPipeline(preset)  # drogi graf, budowany per żądanie
+    pipe = pipeline.FilterPipeline(preset)  # nowy graf, budowany i rejestrowany per żądanie
     img = pipeline.load_work_image(path)
     result = pipe.run(img)
     buf = BytesIO()

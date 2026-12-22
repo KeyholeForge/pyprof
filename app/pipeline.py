@@ -117,8 +117,8 @@ _pipeline_ids = count(1)
 
 
 class FilterPipeline:
-    """Graf węzłów filtrów. Zbudowanie go jest drogie (węzły, bufory), a
-    konstruktor rejestruje potok w globalnej szynie zdarzeń."""
+    """Graf węzłów filtrów, każdy z ostatnim wynikiem pośrednim; konstruktor
+    rejestruje potok w globalnej szynie zdarzeń."""
 
     def __init__(self, preset: str) -> None:
         if preset not in PRESETS:

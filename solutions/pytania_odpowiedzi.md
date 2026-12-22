@@ -313,3 +313,58 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    kolejki podczas ruchu i po nim), a wyciek może siedzieć
    na ścieżce, której twoje żądania nie dotykają. Nasze W1 to cache bez
    limitu; prawdziwy wyciek (W1b) jest w ćwiczeniu 9.
+
+## Ćwiczenie 9 — Prawdziwy wyciek pamięci (W1b)
+
+1. Powtórz **to samo** żądanie wiele razy, porcja za porcją, i patrz na RSS
+   oraz liczbę żywych obiektów. Dla cache powtórzone klucze po pierwszym
+   trafieniu nic nie dokładają (miniatura: jeden klucz, jeden wpis); dla
+   wycieku liczba żywych obiektów rośnie z liczbą żądań (potok:
+   `live_pipelines` większe o 2000 po każdej serii 2000 żądań). Co to
+   pokazuje: liczba instancji jest większa po każdej zakończonej serii
+   identycznych żądań, gdy nic nie czeka w kolejce (dla cache powtórzone
+   klucze nic nie dokładają); płaski vs liniowy RSS jest z tym zgodny, ale sam
+   RSS nie odróżnia cache, wycieku i zaległej pracy.
+2. Oba mówią, **kto zaalokował**. Widok „top" w tracemalloc grupuje po
+   najgłębszej ramce (tu linia w `PIL/Image.py`, w `tobytes`; linia 895
+   w Pillow 13.0.0); memray zachowuje cały stos, więc nad tym samym liściem
+   pokazuje `apply_pipeline` → `FilterPipeline.run` → `node.last_output =
+   img.tobytes()`. Bajty zaalokowała Pillow, ale na polecenie naszej linii.
+   Żaden nie mówi, **kto trzyma** — to `gc.get_referrers`.
+3. `FilterPipeline` ← metoda związana `on_progress` ← lista nasłuchujących ←
+   `EventBus` (`EVENTS`) ← słownik modułu `app.pipeline`. Naprawa A usuwa ogniwo
+   „nowy graf przy każdym żądaniu, rejestrujący się w szynie" (graf jest jeden, a
+   lista nie rośnie). Naprawa B zrywa ogniwo „lista trzyma metodę"
+   (`EVENTS.unsubscribe` w `finally`); graf wciąż powstaje przy każdym żądaniu.
+4. Bo `EVENTS.publish` woła każdego nasłuchującego, a wyciek zostawia ich coraz
+   więcej: każdy żywy graf dokłada jedno wywołanie do każdego rozesłania, więc
+   koszt jednego rozesłania (`publish_us`) rośnie liniowo z liczbą
+   nasłuchujących. Każde żądanie publikuje 3 zdarzenia (po jednym na węzeł),
+   więc razem z tym zwalniają żądania — porównaj czasy serii przed naprawą i po.
+5. Gdy graf musi być per żądanie (stan żądania w obiekcie) i nie wolno go
+   współdzielić. `WeakMethod` nie przedłuża życia `self`: gdy znika ostatnia
+   zwykła referencja, wpis usuwa callback szyny (0 żywych grafów po 50
+   żądaniach w ★ Bonusie A). Różnica wobec `finally`: `finally` wyrejestrowuje
+   jawnie i deterministycznie (też gdy ktoś trzyma graf z innego powodu);
+   `WeakMethod` zależy od tego, że nic innego go nie trzyma, działa tylko dla
+   metod związanych (subskrypcja lambdy albo zwykłej funkcji rzuca
+   `TypeError`; zwykły `weakref.ref` do lambdy umarłby od razu) i ukrywa brak
+   wyrejestrowania zamiast go naprawić.
+
+### ★ Bonus B (W7) — co pokazuje pomiar
+
+- Kroki 2 i 4: optymalizacja in-place może zadziałać, gdy budowany string nie
+  ma innej referencji (typowo lokalna zmienna w funkcji) — wtedy CPython
+  rozszerza bufor zamiast kopiować. Tak jest w `generate_batch_report_broken`,
+  więc `+=` jest tam praktycznie liniowe, a różnica `p50`/`p95` mieści się
+  w szumie między przebiegami. Przy drugiej referencji (`keep = r`),
+  akumulatorze w atrybucie albo zmiennej globalnej albo dla `bytes` kopiowanie
+  wraca (`concat_keep` w kroku 4). Nie jest to gwarancja języka, tylko
+  szczegół implementacji (`04a-cpu-od-srodka.md`).
+- Krok 3: czołówka profilu to operacje na plikach (`_io.open`,
+  `JpegImagePlugin._open`, odczyt nagłówka), nie sklejanie — sklejanie to
+  znikomy udział czasu, więc jego przyspieszenie daje mniej więcej tyle, ile
+  wynosi ten udział (Amdahl).
+- Po co pomiar „przed": bez niego nie wiesz, czy zmiana cokolwiek dała — a jak
+  tu, czy w ogóle była potrzebna. O tym, czy różnica jest szumem, możesz
+  powiedzieć dopiero wtedy, gdy znasz skalę wahań z powtórzeń.
