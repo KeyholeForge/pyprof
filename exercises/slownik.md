@@ -37,8 +37,8 @@ czasy;
 wynik przeglądany m.in. przez `snakeviz`. → ćw. 3.
 
 **Event loop** — pętla zdarzeń w `asyncio`, zwykle działająca w jednym
-wątku, zarządzająca wykonaniem wielu coroutine'ów; przełącza między nimi w
-punktach `await`. → ćw. 10-11.
+wątku, zarządzająca wykonaniem wielu coroutine'ów; przełącza między nimi przy
+`await`, które faktycznie się zawieszają. → ćw. 11.
 
 **Fan-out** — jedno żądanie inicjujące wiele niezależnych operacji I/O;
 sekwencyjny fan-out sumuje czasy, równoległy (`asyncio.gather`) ogranicza
@@ -65,9 +65,9 @@ globalnej modułu. Odpowiada na pytanie, na które nie odpowiadają tracemalloc 
 memray (te mówią, kto zaalokował). → ćw. 9.
 
 **GIL (Global Interpreter Lock)** — blokada pozwalająca tylko jednemu
-wątkowi na raz wykonywać bytecode Pythona w danym procesie; istnieje głównie
-by uprościć bezpieczeństwo refcountingu. Sprawia, że `threading` nie
-przyspiesza kodu CPU-bound. → ćw. 10-11.
+wątkowi na raz wykonywać bytecode Pythona w danym interpreterze (zwykły
+build); istnieje głównie by uprościć bezpieczeństwo refcountingu. Sprawia, że
+`threading` nie przyspiesza kodu CPU-bound w czystym Pythonie. → ćw. 10-11.
 
 **gil_only (Pyroscope)** — parametr klienta: True = próbkuj tylko wątki trzymające
 GIL (pomija śpiące i czekające), False = także wątki czekające. W trybie wall musi
@@ -86,8 +86,11 @@ reużywane dla kolejnych żądań do tego samego hosta, zamiast zamykać je po
 jednym żądaniu. → ćw. 12-13.
 
 **Liczymy czy czekamy** — pierwsze pytanie diagnostyczne: porównaj czas zegarowy
-z czasem CPU (`real` vs `user`). Równe → CPU-bound (procesy, algorytm, kod
-natywny); `real` ≫ `user` → czekanie (wątki, `asyncio`, mniej połączeń). → ćw. 10-11.
+z czasem CPU w tym samym zakresie (`real` vs `user + sys`; czas CPU sumuje się
+po wątkach i procesach). CPU ≈ wall w przebiegu jednowątkowym (albo ≈ wall ×
+zajęte rdzenie, gdy praca jest rozłożona) → liczenie (dla czystego Pythona:
+procesy, algorytm, kod natywny); `real` ≫ `user + sys` → czekanie (wątki,
+`asyncio`, ponowne użycie połączeń). → ćw. 10-11.
 
 **metoda związana (bound method)** — obiekt `obj.metoda`: trzyma referencję do
 `obj` (`__self__`). Wstawiona do globalnej listy nasłuchujących, utrzymuje `obj`
@@ -119,9 +122,9 @@ dalszego ruchu (np. cache z limitem); inaczej niż „powrót do wartości start
 którego alokator zwykle nie daje. → ćw. 8.
 
 **ProcessPoolExecutor** — klasa z `concurrent.futures` uruchamiająca zadania
-w osobnych procesach (własny GIL każdy), faktycznie równolegle na wielu
-rdzeniach; koszt: serializacja danych i brak dzielonej pamięci. Obejście dla
-CPU-bound wobec ograniczeń `threading`. → ćw. 10.
+w osobnych procesach (własny GIL każdy), które mogą działać równolegle na
+wielu rdzeniach; koszt: serializacja danych i brak dzielonej pamięci. Obejście
+dla CPU-bound w czystym Pythonie wobec ograniczeń `threading`. → ćw. 10.
 
 **Pule i bloki (pymalloc)** — podział areny pymalloc: pula (16 KiB w 64-bitowym CPythonie 3.13; 4 KiB w starszych lub 32-bitowych buildach) dzieli się
 na bloki o stałym rozmiarze dla danej klasy rozmiarowej małych obiektów. →
