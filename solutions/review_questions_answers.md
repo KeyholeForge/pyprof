@@ -313,3 +313,62 @@ mode) and the disk exercise 14.
    and after traffic), and a leak can sit on a path
    your requests never take. Our F1 is a cache without a limit; the true
    leak (F1b) is in exercise 9.
+
+## Exercise 9 — A true memory leak (F1b)
+
+1. Repeat **the same** request many times, one batch after another, and
+   watch RSS and the number of live objects. For a cache, repeated keys add
+   nothing after the first hit (the thumbnail: one key, one entry); for a
+   leak, the number of live objects grows with the number of requests (the
+   pipeline: `live_pipelines` higher by 2000 after every series of 2000
+   requests). What shows it: the instance count is higher after each
+   completed series of identical requests, with nothing queued (for the
+   cache, repeated keys add nothing); RSS flat vs linear is consistent with
+   that, but RSS alone does not tell a cache, a leak and a backlog apart.
+2. Both tell you **who allocated**. tracemalloc's "top" view groups by the
+   deepest frame (here the line in `PIL/Image.py`, in `tobytes`; line 895 in
+   Pillow 13.0.0); memray keeps the whole stack, so above that same leaf it
+   shows `apply_pipeline` → `FilterPipeline.run` → `node.last_output =
+   img.tobytes()`. Pillow allocated the bytes, but on the command of our
+   line. Neither tells you **who holds** them — that is `gc.get_referrers`.
+3. `FilterPipeline` ← bound method `on_progress` ← list of subscribers ←
+   `EventBus` (`EVENTS`) ← the `app.pipeline` module dict. Fix A removes the
+   link "a new graph on every request, registering itself on the bus" (there
+   is one graph, and the list does not grow). Fix B breaks the link "the list
+   holds the method" (`EVENTS.unsubscribe` in `finally`); a graph is still
+   built on every request.
+4. Because `EVENTS.publish` calls every subscriber, and the leak leaves more
+   and more of them: each live graph adds one call to every broadcast, so the
+   cost of one broadcast (`publish_us`) grows linearly with the number of
+   subscribers. Every request publishes 3 events (one per node), so the
+   requests slow down together with it — compare the series times before and
+   after the fix.
+5. When the graph has to be built per request (request state lives in the
+   object) and must not be shared. `WeakMethod` does not extend the life of
+   `self`: when the last ordinary reference goes away, the entry is removed
+   by the bus's callback (0 live graphs after 50 requests in ★ Bonus A). The
+   difference from `finally`: `finally` unsubscribes explicitly and
+   deterministically (even when someone holds the graph for another reason);
+   `WeakMethod` depends on nothing else holding it, works only for bound
+   methods (subscribing a lambda or a plain function raises `TypeError`; a
+   plain `weakref.ref` to a lambda would die at once), and hides the missing
+   unsubscribe instead of fixing it.
+
+### ★ Bonus B (F7) — what the measurement shows
+
+- Steps 2 and 4: the in-place optimization can work when the string being
+  built has no other reference (typically a local variable in a function) —
+  then CPython extends the buffer instead of copying. That is the case in
+  `generate_batch_report_broken`, so `+=` is practically linear there and the
+  difference in `p50`/`p95` stays within the run-to-run noise. With a second
+  reference (`keep = r`), an accumulator in an attribute or a global, or
+  `bytes`, copying comes back (`concat_keep` in step 4). It is not a language
+  guarantee, only an implementation detail (`04a-cpu-internals.md`).
+- Step 3: the top of the profile is file operations (`_io.open`,
+  `JpegImagePlugin._open`, the header read), not concatenation — the
+  concatenation is a tiny share of the time, so speeding it up gains about
+  as much as that share (Amdahl).
+- Why a "before" measurement: without it you do not know whether the change
+  did anything — and, as here, whether it was needed at all. A difference is
+  noise or not only once you know the scale of the fluctuation from repeated
+  runs.

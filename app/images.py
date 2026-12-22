@@ -129,7 +129,7 @@ def apply_pipeline(image_id: str, preset: str) -> tuple[bytes, int]:
     solutions/pipeline_snippets.py.
     """
     path = _image_path(image_id)
-    pipe = pipeline.FilterPipeline(preset)  # an expensive graph, built per request
+    pipe = pipeline.FilterPipeline(preset)  # a new graph, built and registered per request
     img = pipeline.load_work_image(path)
     result = pipe.run(img)
     buf = BytesIO()

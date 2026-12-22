@@ -68,7 +68,8 @@ reachable through live references (e.g. entries in an unbounded cache or a graph
 registered in a global event bus). → ex. 7-9.
 
 **gc.get_referrers(obj)** — a function that returns the objects that directly
-hold `obj`; repeated upward it gives a "who holds it" chain all the way to a module-level
+hold `obj`, among containers tracked by the GC (a debugging aid, not the full
+reference graph); repeated upward it gives a "who holds it" chain all the way to a module-level
 global variable. It answers the question that neither tracemalloc nor
 memray answers (they say who allocated). → ex. 9.
 

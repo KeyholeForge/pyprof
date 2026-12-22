@@ -7,8 +7,8 @@ NOTE (exercise 09, ★ Bonus B, F7 — introduced by an instruction, not built i
 in ★ Bonus B of exercise 09 the learner deliberately BREAKS the function `generate_batch_report`
 below: replaces building a list + `join()` with string concatenation in a loop
 (`report = ""; report += line + "\\n"`), measures it and sees in the profile that this is NOT
-the bottleneck: the report time is `Image.open()` and I/O (1000 IDs: 25.6 ms with `+=`
-and 25.5 ms with `join()`), and CPython extends the string in place. Conclusion: a micro-optimization
+the bottleneck: the report time is `Image.open()` and I/O, not the concatenation, and with a
+local accumulator CPython can often extend the string in place. Conclusion: a micro-optimization
 without a measurement makes no sense. The broken version should NOT stay in the repo.
 See solutions/reports_snippets.py — both versions and the measurement results.
 """

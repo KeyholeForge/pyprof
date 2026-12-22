@@ -117,8 +117,8 @@ _pipeline_ids = count(1)
 
 
 class FilterPipeline:
-    """A graph of filter nodes. Building it is expensive (nodes, buffers), and
-    the constructor registers the pipeline in the global event bus."""
+    """A graph of filter nodes, each keeping its last intermediate result; the
+    constructor registers the pipeline in the global event bus."""
 
     def __init__(self, preset: str) -> None:
         if preset not in PRESETS:

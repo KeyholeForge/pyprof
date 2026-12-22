@@ -418,15 +418,21 @@ def check_ex08() -> str:
     return f"profiles/ex08_leak.html: matched memray --leaks report markers; thumbnail cache bounded: {result}"
 
 
-def _live_pipeline_growth(requests: int = 30) -> tuple[int, int]:
-    """Runs `requests` identical pipeline requests (F1b) INSIDE the check.py process and
-    returns (live FilterPipeline objects, EVENTS bus subscribers minus the initial state).
+def _live_pipeline_growth(requests: int = 30) -> dict:
+    """Runs pipeline requests (F1b) INSIDE the check.py process and counts what stays alive.
+
+    For every preset: `requests` identical requests on a test image, then `requests`
+    requests on a damaged test image (each of them raises inside apply_pipeline, after
+    the graph was built). The test images live in a private temporary directory, so
+    application uploads are not touched. Returns the live FilterPipeline objects and
+    the growth of the EVENTS bus after all of them.
 
     The test is behavioral (it counts live objects through gc), so it cannot be
     fooled by a comment or docstring in the code, and it does not need a running application.
     """
     import gc
     import importlib
+    import tempfile
 
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
@@ -437,42 +443,107 @@ def _live_pipeline_growth(requests: int = 30) -> tuple[int, int]:
     except Exception as exc:  # noqa: BLE001
         raise Fail(f"Cannot import app.images / app.pipeline: {exc!r}")
     config = importlib.import_module("app.config")
-    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    probe = config.UPLOAD_DIR / "ex09check.jpg"
-    Image.new("RGB", (200, 150), (90, 120, 200)).save(probe, format="JPEG")
+    presets = list(pipeline.PRESETS)
+    upload_dir = config.UPLOAD_DIR
+    with tempfile.TemporaryDirectory(prefix="ex09check-") as tmp:
+        config.UPLOAD_DIR = Path(tmp)
+        try:
+            Image.new("RGB", (200, 150), (90, 120, 200)).save(Path(tmp) / "ex09check.jpg", format="JPEG")
+            (Path(tmp) / "ex09broken.jpg").write_bytes(b"not a JPEG")
+            before = len(pipeline.EVENTS)
+            for preset in presets:
+                for _ in range(requests):
+                    try:
+                        images.apply_pipeline("ex09check", preset)
+                    except Exception as exc:  # noqa: BLE001
+                        raise Fail(f"images.apply_pipeline('ex09check', {preset!r}) raised an exception: {exc!r}")
+                for _ in range(requests):
+                    try:
+                        images.apply_pipeline("ex09broken", preset)
+                    except Exception:  # noqa: BLE001 — expected: the image cannot be decoded
+                        pass
+                    else:
+                        raise Fail("images.apply_pipeline accepted a damaged image — the error path was not tested.")
+            gc.collect()
+            live = sum(1 for o in gc.get_objects() if type(o) is pipeline.FilterPipeline)
+            return {
+                "presets": presets,
+                "requests": requests,
+                "live": live,
+                "subscribers": len(pipeline.EVENTS) - before,
+                "bus": type(pipeline.EVENTS).__name__,
+            }
+        finally:
+            config.UPLOAD_DIR = upload_dir
+
+
+def _read_memray_pipeline_leaks_report(name: str) -> str:
+    """Looks for the markers of a memray --leaks report: the report title and `apply_pipeline`.
+
+    Also accepts a report made with --no-web. It does not verify the allocation stacks,
+    nor when the report was recorded (a report made after the fix has the same markers) —
+    that is a check in the browser.
+    """
+    path = PROFILES_DIR / name
+    _file_nonempty(path)
+    html = path.read_text(encoding="utf-8", errors="replace")
+    if not re.search(r"<title>memray - [^<]*report \(memory leaks\)</title>", html):
+        raise Fail(
+            f"profiles/{name} is not a memray report generated with --leaks — "
+            "save `memray flamegraph --leaks` from /pipeline traffic (the state BEFORE the fix)."
+        )
+    if "apply_pipeline" not in html:
+        raise Fail(
+            f"profiles/{name}: the memray report does not mention apply_pipeline — "
+            "record it under /pipeline traffic (step 5)."
+        )
+    return html
+
+
+def _report_concatenates(src: str) -> bool:
+    """True if `generate_batch_report` in app/reports.py uses `x += …` (★ Bonus B left in place).
+
+    It reads the code, not the docstrings and comments (they mention `report +=` on purpose).
+    """
+    import ast
+
     try:
-        before = len(pipeline.EVENTS)
-        for _ in range(requests):
-            images.apply_pipeline("ex09check", "sketch")
-        gc.collect()
-        live = sum(1 for o in gc.get_objects() if type(o) is pipeline.FilterPipeline)
-        return live, len(pipeline.EVENTS) - before
-    except Exception as exc:  # noqa: BLE001
-        raise Fail(f"images.apply_pipeline('ex09check', 'sketch') raised an exception: {exc!r}")
-    finally:
-        probe.unlink(missing_ok=True)
+        tree = ast.parse(src)
+    except SyntaxError as exc:
+        raise Fail(f"app/reports.py does not parse: {exc}")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "generate_batch_report":
+            return any(isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Add) for n in ast.walk(node))
+    raise Fail("app/reports.py: no function generate_batch_report.")
 
 
 def check_ex09() -> str:
-    """Ex. 09: fixing the F1b leak (a graph per request registered in EVENTS) + diagnosis notes."""
-    requests = 30
-    live, subscribers = _live_pipeline_growth(requests)
-    # A constant, not a function of the number of requests: a shared graph = 1 (per preset), unsubscribe in finally = 0.
-    if live > 2 or subscribers > 2:
+    """Ex. 09: fixing the F1b leak (a graph per request registered in EVENTS) + diagnosis notes.
+
+    The behavioral check accepts fix A (a shared graph per preset) and fix B (unsubscribe
+    in finally). The report check only matches markers; it cannot tell a report recorded
+    before the fix from one recorded after it.
+    """
+    result = _live_pipeline_growth(30)
+    presets, requests, live, subscribers = result["presets"], result["requests"], result["live"], result["subscribers"]
+    limit = len(presets)
+    # A constant, not a function of the number of requests: a shared graph = 1 per preset, unsubscribe in finally = 0.
+    if live > limit or subscribers > limit:
         raise Fail(
-            f"After {requests} identical requests, {live} FilterPipeline objects are alive and the EVENTS bus "
-            f"grew by {subscribers} subscribers — the graph is still leaking (the count grows with the number of requests). "
+            f"After {requests} identical requests per preset ({', '.join(presets)}) and {requests} failing ones, "
+            f"{live} FilterPipeline objects are alive and the EVENTS bus grew by {subscribers} subscribers "
+            f"(allowed: at most {limit}, one per preset) — the graph is still leaking, also on the error path? "
             f"Fix it in app/images.py (see solutions/pipeline_snippets.py)."
         )
-    html = _read_artifact("ex09_leak.html")
-    if "pipeline.py" not in html:
+    if result["bus"] != "EventBus":
         raise Fail(
-            "profiles/ex09_leak.html does not contain 'pipeline.py' — it is not a memray --leaks report "
-            "from /pipeline traffic (the state BEFORE the fix, kept as evidence of the diagnosis)."
+            f"app/pipeline.py: EVENTS is a {result['bus']}, not the original EventBus — "
+            "restore it after ★ Bonus A (a weak bus masks the leak instead of fixing it)."
         )
+    _read_memray_pipeline_leaks_report("ex09_leak.html")
     src = _read(APP_DIR / "reports.py")
-    if re.search(r'report\s*\+=\s*f"', src):
-        raise Fail("app/reports.py has 'report +=' concatenation in a loop — restore the list + join (★ F7).")
+    if _report_concatenates(src):
+        raise Fail("app/reports.py has `+=` concatenation in a loop in generate_batch_report — restore the list + join (★ F7).")
     notes = _read_artifact("ex09_notes.md")
     missing = [w for w in ("get_referrers", "EVENTS") if w not in notes]
     if len(notes) < 200 or missing:
@@ -481,9 +552,11 @@ def check_ex09() -> str:
             "gc.get_referrers to EVENTS and the justification of the fix you chose (min. 200 characters; the words "
             f"`get_referrers` and `EVENTS`){'; missing: ' + ', '.join(missing) if missing else ''}."
         )
+    fix = "shared graph (A)" if live == limit else "unsubscribe (B)" if live == 0 else "bounded"
+    noun = "object" if live == 1 else "objects"
     return (
-        f"after {requests} identical requests: {live} live FilterPipeline objects, bus +{subscribers}; "
-        "ex09_leak.html and ex09_notes.md saved"
+        f"after {requests} identical + {requests} failing requests per preset: {live} live FilterPipeline {noun}, "
+        f"bus +{subscribers} ({fix}); ex09_leak.html matched memray --leaks report markers; ex09_notes.md saved"
     )
 
 
