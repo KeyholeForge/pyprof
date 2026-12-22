@@ -13,9 +13,11 @@ ex. 12-14 = network/disk, ex. 15 = diff/regression, ex. 16 = final.
 ---
 
 **Are we computing or waiting** — the first diagnostic question: compare wall-clock
-time with CPU time (`real` vs `user`). Equal → CPU-bound (processes, algorithm,
-native code); `real` ≫ `user` → waiting (threads, `asyncio`, fewer connections). →
-ex. 10-11.
+time with CPU time for the same scope (`real` vs `user + sys`; CPU time adds up
+across threads and processes). CPU ≈ wall in a single-threaded run (or ≈ wall ×
+busy cores when the work is spread out) → computing (for pure Python: processes,
+algorithm, native code); `real` ≫ `user + sys` → waiting (threads, `asyncio`,
+reusing connections). → ex. 10-11.
 
 **Arenas (pymalloc)** — large blocks of memory (1 MB by default) requested by the
 CPython allocator from the operating system, divided into pools and blocks for
@@ -47,7 +49,7 @@ the result can be viewed with, among others, `snakeviz`. → ex. 3.
 
 **Event loop** — the loop in `asyncio`, usually running in a single
 thread, which manages the execution of many coroutines; it switches between them
-at `await` points. → ex. 10-11.
+at `await`s that actually suspend. → ex. 11.
 
 **Fan-out** — one request initiating many independent I/O operations;
 sequential fan-out adds up the times, parallel fan-out (`asyncio.gather`) limits the
@@ -74,9 +76,9 @@ global variable. It answers the question that neither tracemalloc nor
 memray answers (they say who allocated). → ex. 9.
 
 **GIL (global interpreter lock)** — a lock that allows only one
-thread at a time to execute Python bytecode in a given process; it exists mainly
-to simplify the safety of refcounting. It makes `threading` not
-speed up CPU-bound code. → ex. 10-11.
+thread at a time to execute Python bytecode in a given interpreter (standard
+build); it exists mainly to simplify the safety of refcounting. It makes
+`threading` not speed up pure-Python CPU-bound code. → ex. 10-11.
 
 **gil_only (Pyroscope)** — a client parameter: True = sample only the threads holding the
 GIL (skips sleeping and waiting ones), False = the waiting threads as well. In wall mode it must
@@ -123,9 +125,9 @@ into blocks of a fixed size for a given size class of small objects. →
 ex. 7-9.
 
 **ProcessPoolExecutor** — a class from `concurrent.futures` that runs tasks
-in separate processes (each with its own GIL), truly in parallel on many
-cores; the cost: serialization of data and no shared memory. A workaround for
-CPU-bound code given the limits of `threading`. → ex. 10.
+in separate processes (each with its own GIL), which can run in parallel on
+many cores; the cost: serialization of data and no shared memory. A workaround
+for pure-Python CPU-bound code given the limits of `threading`. → ex. 10.
 
 **py-spy** — an external sampling profiler (it needs no changes to the
 application code); `py-spy top`, `py-spy dump --locals`, `py-spy record -o out.svg`,
