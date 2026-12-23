@@ -597,7 +597,7 @@ def check_ex11() -> str:
             "should add the mode=wall tag and oncpu=False, gil_only=False. "
             "Generate traffic and wait about 15-20 s."
         )
-    return f"/health: wall mode; Pyroscope has mode=wall samples since the process start ({ticks / 1e9:.1f} s)"
+    return f"/health: wall mode; Pyroscope has mode=wall samples since the process start ({ticks / 1e9:.1f} s of aggregated sample weight)"
 
 
 def check_ex12() -> str:

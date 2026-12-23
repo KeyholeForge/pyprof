@@ -395,3 +395,40 @@ mode) and the disk exercise 14.
    `user + sys` for `sequential` and `threads` — threads give nothing (GIL);
    if `real` ≫ `user + sys` — the task waits, and then threads or `asyncio`
    help.
+
+## Exercise 11 — Sync-in-async
+
+1. `asyncio.sleep()` is a coroutine — at the `await` point it HANDS BACK control
+   to the event loop, which can serve other tasks in the meantime.
+   `time.sleep()` is an ordinary function that blocks the THREAD the event
+   loop runs in — nothing else can execute until it returns.
+2. It would not freeze the event loop — FastAPI runs `def` endpoints (not
+   `async def`) in a separate thread pool thread (threadpool), so a blocking
+   call in them blocks ONLY that one worker thread, not the main event
+   loop serving the other `async def` endpoints.
+3. The cpu profile showed no own samples of `fetch_image` because the thread was *sleeping*: cpu mode counts only the time when
+   a thread holds the GIL and executes code, and `time.sleep()` releases the GIL. An "empty
+   cpu profile" does not prove there is no problem — it means that in that window the profiler
+   found no Python code running with the GIL there: the thread may be waiting (I/O, `sleep`),
+   or running native code that releases the GIL, or your filter or time window is wrong (or the
+   data has not arrived yet — hence the check without `endpoint` in step 7).
+   The first move in such a situation is "are we computing or waiting?" (wall-clock time versus
+   CPU), then the wall profile or a measurement of the `/health` latency.
+4. Wall mode samples all threads, including those that do not hold the
+   GIL at the moment (sleeping in `sleep`, waiting on a socket, standing in `fsync`). With
+   `gil_only=True` the profiler would ask only the threads with the GIL, and exactly those threads would be
+   cut out of the profile — so the threads sleeping, waiting on a socket or standing in `fsync`
+   would disappear just as in cpu mode.
+5. In step 8 `time.sleep` blocks the loop thread and that thread stands in `fetch_image` —
+   the stack exists, so the profile sees it. In step 9 `await asyncio.sleep(2)` suspends the
+   *coroutine*: it is not on any thread (the loop thread goes back to `select()` and serves
+   other tasks), so there is no stack to sample — the wall profile shows the loop waiting for
+   events (`KqueueSelector.select` on macOS, `EpollSelector.select` on Linux), not
+   `fetch_image`. You measure waiting on an `await`
+   with time: the request latency (loadgen), `curl -w '%{time_total}'` or
+   the `trace` hook in `httpx` (exercise 13).
+6. Blocking by `fsync` (flaw F4): `upload_image` is `async def`, and on its path
+   `save_bytes` writes the file synchronously, calling `fsync` after every chunk — on the loop
+   thread. `fsync` releases the GIL, so the cpu profile sees only the Python part of the
+   write, while wall also shows the time the thread stands in `fsync`. You fix it in
+   exercise 14.

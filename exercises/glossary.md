@@ -105,8 +105,9 @@ ex. 7-9.
 **Off-CPU / wall-clock (profile)** — a profile that counts all elapsed time,
 including waiting for I/O (network, disk, `sleep`) — as opposed to
 on-CPU. In this course: `oncpu=False, gil_only=False`, chosen ONCE at startup of the
-process (`PYROSCOPE_WALL=1`, tag `mode=wall`); it cannot be switched in a running
-process. It does not see a coroutine suspended on `await`. → ex. 11-14.
+process (`PYROSCOPE_WALL=1`, tag `mode=wall`); calling `pyroscope.configure()` again
+while the agent is running is refused (it returns `False`), so this course switches
+the mode with a restart. It does not see a coroutine suspended on `await`. → ex. 11-14.
 
 **On-CPU (profile)** — a profile that counts only the time in which a thread actually
 executes instructions on the processor; it does NOT show time spent waiting for I/O. →
