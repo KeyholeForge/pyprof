@@ -106,8 +106,9 @@ raport `memray flamegraph --leaks` pokazuje tylko nieuwolnione (żywe) alokacje.
 **Off-CPU / wall-clock (profil)** — profil liczący cały upływający czas,
 włącznie z oczekiwaniem na I/O (sieć, dysk, `sleep`) — w przeciwieństwie do
 on-CPU. W tym kursie: `oncpu=False, gil_only=False`, wybierany RAZ przy starcie
-procesu (`PYROSCOPE_WALL=1`, tag `tryb=wall`); w działającym procesie nie da się
-go przełączyć. Nie widzi zawieszonej na `await` korutyny. → ćw. 11-14.
+procesu (`PYROSCOPE_WALL=1`, tag `tryb=wall`); ponowne `pyroscope.configure()` przy
+działającym agencie jest odrzucane (zwraca `False`), więc w tym kursie przełączamy
+tryb restartem. Nie widzi zawieszonej na `await` korutyny. → ćw. 11-14.
 
 **On-CPU (profil)** — profil liczący tylko czas, w którym wątek faktycznie
 wykonuje instrukcje na procesorze; NIE pokazuje czasu oczekiwania na I/O. →

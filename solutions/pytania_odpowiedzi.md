@@ -390,3 +390,40 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    wykonały tę samą pracę, tylko rozłożoną. Jeśli `real` ≈ `user + sys` przy
    `sequential` i `threads` — wątki nic nie dają (GIL); jeśli
    `real` ≫ `user + sys` — zadanie czeka, i wtedy wątki lub `asyncio` pomagają.
+
+## Ćwiczenie 11 — Sync-w-async
+
+1. `asyncio.sleep()` jest korutyną — w punkcie `await` ODDAJE sterowanie
+   event loopowi, który w tym czasie może obsłużyć inne zadania.
+   `time.sleep()` to zwykła funkcja blokująca WĄTEK, w którym działa event
+   loop — nic innego nie może się wykonać, dopóki nie wróci.
+2. Nie zamroziłoby event loopa — FastAPI uruchamia endpointy `def` (nie
+   `async def`) w osobnym wątku puli (threadpool), więc blokujące
+   wywołanie w nich blokuje TYLKO ten jeden wątek workera, nie główny event
+   loop obsługujący pozostałe `async def`.
+3. Profil cpu nie pokazał próbek własnych `fetch_image`, bo wątek *spał*: tryb cpu liczy tylko czas, gdy
+   wątek trzyma GIL i wykonuje kod, a `time.sleep()` GIL zwalnia. „Pusty profil
+   cpu" nie dowodzi braku problemu — znaczy tylko, że w tym oknie profiler nie
+   znalazł tam kodu Pythona wykonywanego z GIL: wątek może czekać (I/O, `sleep`),
+   wykonywać kod natywny, który zwalnia GIL, albo filtr lub okno czasu są złe (albo
+   dane jeszcze nie dotarły — stąd sprawdzenie bez `endpoint` w kroku 7).
+   Pierwszy ruch w takiej sytuacji to „liczymy czy czekamy?" (czas zegarowy kontra
+   CPU), potem profil wall albo pomiar opóźnienia `/health`.
+4. Tryb wall próbkuje wszystkie wątki, także te, które w danej chwili nie trzymają
+   GIL (śpiące w `sleep`, czekające na gnieździe, stojące w `fsync`). Przy
+   `gil_only=True` profiler pytałby tylko wątki z GIL i właśnie te wątki byłyby
+   wycięte z profilu — więc wątki śpiące, czekające na gnieździe i stojące w `fsync`
+   zniknęłyby tak samo jak w trybie cpu.
+5. W kroku 8 `time.sleep` blokuje wątek pętli i ten wątek stoi w `fetch_image` —
+   stos istnieje, więc profil go widzi. W kroku 9 `await asyncio.sleep(2)` zawiesza
+   *korutynę*: nie ma jej na żadnym wątku (wątek pętli wraca do `select()` i obsługuje
+   inne zadania), więc nie ma stosu do zapróbkowania — profil wall pokazuje pętlę
+   czekającą na zdarzenia (`KqueueSelector.select` na macOS, `EpollSelector.select`
+   na Linuksie), a nie `fetch_image`. Czekanie na `await`
+   mierzysz czasem: latencją żądania (loadgen), `curl -w '%{time_total}'` albo
+   hakiem `trace` w `httpx` (ćwiczenie 13).
+6. Blokada przez `fsync` (wada W4): `upload_image` jest `async def`, a na jego
+   ścieżce `save_bytes` zapisuje plik synchronicznie i po każdym kawałku woła
+   `fsync` — na wątku pętli. `fsync` zwalnia GIL, więc profil cpu widzi tylko
+   pythonową część zapisu, a wall także czas, w którym wątek stoi w `fsync`. Naprawa
+   w ćwiczeniu 14.

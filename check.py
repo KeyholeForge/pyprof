@@ -594,7 +594,7 @@ def check_ex11() -> str:
             "powinno dodać tag tryb=wall i oncpu=False, gil_only=False. "
             "Wygeneruj ruch i poczekaj ok. 15-20 s."
         )
-    return f"/health: tryb wall; Pyroscope ma próbki tryb=wall od startu procesu ({ticks / 1e9:.1f} s)"
+    return f"/health: tryb wall; Pyroscope ma próbki tryb=wall od startu procesu ({ticks / 1e9:.1f} s zagregowanej wagi próbek)"
 
 
 def check_ex12() -> str:
