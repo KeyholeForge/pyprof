@@ -113,7 +113,8 @@ executes instructions on the processor; it does NOT show time spent waiting for 
 ex. 5-6, the default Pyroscope mode in this course (`oncpu=True, gil_only=True`, tag `mode=cpu`).
 
 **Pickle / serialization (in the context of ProcessPoolExecutor)** — converting
-function arguments and results into a form that can be sent between processes;
+the function (stored by its module-level name), its arguments and results into
+a form that can be sent between processes;
 the IPC cost of `ProcessPoolExecutor`. → ex. 10.
 
 **Plateau (RSS)** — the level at which a process's memory stops growing despite

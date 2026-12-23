@@ -17,7 +17,7 @@ After finishing the course you can:
 - diagnose and fix a CPU-bound flaw (a Python loop → a native operation) (ex. 5)
 - find a growing cache through RSS, tracemalloc and memray, fix it with eviction (ex. 7-8)
 - tell a true leak from a cache with the "same request × N" test, **find who holds the reference** (`gc.get_referrers`) and fix a registry leak in two ways: a shared graph vs unsubscribing (ex. 9); check by measurement whether a micro-optimization matters (★ Bonus B in ex. 9)
-- explain and demonstrate the GIL — why threads do not speed up CPU-bound code; **decide "are we computing or waiting"** from wall-clock time and CPU time (ex. 10)
+- explain and demonstrate the GIL — why threads do not speed up pure-Python CPU-bound code; **decide "are we computing or waiting"** from wall-clock time and CPU time (ex. 10)
 - choose the profiler mode (cpu / wall) at startup and diagnose a frozen event loop; recognize three kinds of loop blocking (`sleep`, CPU, `fsync`) and the **limits of a sampling profiler** — a suspended coroutine is invisible, tags in `async def` get mixed up (ex. 11, reading 11a)
 - diagnose network flaws (a new client per request, sequential fan-out) through the **connection count, the time and the `trace` hook**, not through a wide frame in the profile (ex. 12-13)
 - diagnose a disk flaw (excess fsync): visible in wall, almost invisible in cpu; know how macOS differs from Linux (ex. 14)
@@ -45,7 +45,7 @@ After finishing the course you can:
 | 8   | `exercises/08.md`                     | ~40 min | RSS, tracemalloc and memray — diagnosing and fixing an unbounded thumbnail cache (F1) |
 | 9   | `exercises/09.md`                     | ~60 min | A true memory leak (F1b): a graph per request in a global event bus — the "same request × N" test, tracemalloc/memray, `gc.get_referrers`, two fixes + a cache-or-leak mini-incident (end of block C); ★ F7 |
 | —   | `exercises/09a-concurrency-gil-asyncio.md` | ~15 min | **Reading:** the GIL, threads, asyncio; "are we computing or waiting?" (before block D) |
-| 10  | `exercises/10.md`                     | ~30 min | The GIL — why threads do not speed up CPU-bound code (`gil_demo.py`) |
+| 10  | `exercises/10.md`                     | ~30 min | The GIL — why threads do not speed up pure-Python CPU-bound code (`gil_demo.py`) |
 | 11  | `exercises/11.md`                     | ~45 min | Wall mode at startup, a frozen loop (F6): `sleep`, CPU, `fsync`; the limits of the profiler + mini-incident (end of block D) |
 | —   | `exercises/11a-io-network-disk.md`    | ~20 min | **Reading:** network and disk I/O + the limits of a sampling profiler (before block E) |
 | 12  | `exercises/12.md`                     | ~30 min | TCP — a new httpx client per request (F3a): connection count → a shared client |

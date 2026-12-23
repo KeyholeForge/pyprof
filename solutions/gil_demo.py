@@ -1,10 +1,10 @@
 """solutions/gil_demo.py — a GIL contention demo (exercise 10, F5).
 
 This script is NOT part of the pixelforge service — it is a standalone program, run
-by hand, demonstrating why threads (threading) do NOT speed up
-CPU-bound computation in CPython (the GIL lets only one thread at a time
-execute Python bytecode), while processes (multiprocessing) do, because each
-process has its OWN interpreter and its OWN GIL.
+by hand, demonstrating why in the standard CPython build threads (threading) do NOT
+speed up pure-Python CPU-bound computation (the GIL lets only one thread at a time
+execute Python bytecode in one interpreter), while processes (multiprocessing) can,
+because each process has its OWN interpreter and its OWN GIL.
 
 The CPU-bound task: counting primes in a given range (pure
 Python, no C library releasing the GIL) — analogous to flaw F2
@@ -21,18 +21,18 @@ Usage:
     python solutions/gil_demo.py processes 4       # 4 processes (expected: a speedup)
 
 The script runs for a few to a dozen or so seconds in sequential/threads mode — long enough to
-attach py-spy from a second terminal (macOS requires sudo; Linux: --cap-add SYS_PTRACE):
-    sudo py-spy dump --pid $(pgrep -f gil_demo | head -1) --locals
-    sudo py-spy top --gil --pid $(pgrep -f gil_demo | head -1)
-    py-spy record --gil --threads -d 5 -o profiles/ex10_gil.svg --pid <PID>
+attach py-spy (macOS requires sudo; Linux: --cap-add SYS_PTRACE). A fresh run for each reading:
+    python solutions/gil_demo.py threads 4 & PID=$!; sleep 1; sudo py-spy dump --pid $PID; wait $PID
+    python solutions/gil_demo.py threads 4 & PID=$!; sleep 1; sudo py-spy record --gil --threads -d 5 -r 100 -f raw -o profiles/ex10_gil.txt --pid $PID; wait $PID
 NOTE: the --gil option is an argument of the SUBCOMMAND (`py-spy top --gil`), not of py-spy
 (`py-spy --gil top` returns an error).
-`py-spy top --gil` shows that at any given moment ONLY ONE thread holds the GIL.
-In `processes` mode every process has a separate PID and its own GIL.
+`py-spy top --gil` and `record --gil` keep only the thread that holds the GIL: they show who
+holds it, not how long the others wait. In `processes` mode every process has a separate PID
+and its own GIL.
 
-Free-threaded Python (3.14t, `sys._is_gil_enabled() == False`) has NO GIL — there
-threads do speed things up. The results of the exercise apply to a regular build with the GIL; the script
-prints which build you ran.
+Free-threaded Python (3.14t, `sys._is_gil_enabled()` normally `False`) has NO GIL — there
+threads can compute in parallel (compare threads with sequential in that build). The results
+of the exercise apply to a regular build with the GIL; the script prints which build you ran.
 """
 
 from __future__ import annotations
@@ -89,8 +89,8 @@ def run_processes(n_workers: int) -> int:
 
 
 def _count_primes_star(args: tuple[int, int]) -> int:
-    # A module-level function (not a lambda) — multiprocessing has to pickle it
-    # (on macOS the default start method is "spawn").
+    # A module-level function (not a lambda) — ProcessPoolExecutor pickles it to send
+    # it to a worker process, whatever the start method (on macOS the default is "spawn").
     return count_primes(*args)
 
 

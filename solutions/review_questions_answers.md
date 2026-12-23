@@ -372,3 +372,26 @@ mode) and the disk exercise 14.
   did anything — and, as here, whether it was needed at all. A difference is
   noise or not only once you know the scale of the fluctuation from repeated
   runs.
+
+## Exercise 10 — The GIL
+
+1. `ProcessPoolExecutor` sends the function and its arguments to a worker
+   process through a queue, so it has to PICKLE them — with any start method
+   (on macOS the default is `spawn`). Pickle stores a function by its
+   importable module-level name; a lambda or a nested function has none (there
+   is no stable import path), so pickling fails and you have to use a function
+   defined at module level.
+2. Yes, it would speed up — `time.sleep()` (and any blocking I/O) RELEASES the
+   GIL while waiting, so other threads can run in the meantime. This is exactly
+   the I/O-bound case, where threads in Python ARE useful.
+3. Higher memory use (a separate copy of the interpreter per process), the cost
+   of starting a process (slower than a thread) and the cost of serializing the
+   data passed between processes (they do not share memory like threads).
+4. The task is CPU-bound (we compute), and the processes spread the work
+   across several cores: the CPU time (`user + sys`, 9.5 s) is about 3.8 times
+   the wall-clock time (9.5 / 2.5 = 3.8), so on average almost 4 cores were
+   busy. Compare `user + sys` with your sequential run: if it is about the
+   same, the processes did the same work, only spread out. If `real` ≈
+   `user + sys` for `sequential` and `threads` — threads give nothing (GIL);
+   if `real` ≫ `user + sys` — the task waits, and then threads or `asyncio`
+   help.
