@@ -368,3 +368,25 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
 - Po co pomiar „przed": bez niego nie wiesz, czy zmiana cokolwiek dała — a jak
   tu, czy w ogóle była potrzebna. O tym, czy różnica jest szumem, możesz
   powiedzieć dopiero wtedy, gdy znasz skalę wahań z powtórzeń.
+
+## Ćwiczenie 10 — GIL
+
+1. `ProcessPoolExecutor` wysyła funkcję i jej argumenty do procesu roboczego
+   przez kolejkę, więc musi je ZPICKLOWAĆ — przy każdej metodzie startu (na
+   macOS domyślnie `spawn`). Pickle zapisuje funkcję przez jej importowalną
+   nazwę na poziomie modułu; lambda ani funkcja zagnieżdżona takiej nazwy nie
+   mają (brak stabilnej ścieżki importu), więc picklowanie się nie udaje i
+   trzeba użyć funkcji zdefiniowanej na poziomie modułu.
+2. Tak, przyspieszyłaby — `time.sleep()` (i każde blokujące I/O) ZWALNIA GIL
+   na czas oczekiwania, więc inne wątki mogą wtedy działać. To dokładnie
+   przypadek I/O-bound, gdzie wątki w Pythonie SĄ użyteczne.
+3. Większe zużycie pamięci (osobna kopia interpretera per proces), koszt
+   uruchomienia procesu (wolniejszy niż wątku) i koszt serializacji danych
+   przekazywanych między procesami (nie dzielą pamięci jak wątki).
+4. Zadanie jest CPU-bound (liczymy), a procesy rozłożyły pracę na kilka
+   rdzeni: czas CPU (`user + sys`, 9,5 s) to ok. 3,8 raza czas zegarowy
+   (9,5 / 2,5 = 3,8), więc średnio prawie 4 rdzenie były zajęte. Porównaj
+   `user + sys` z twoim przebiegiem sekwencyjnym: jeśli jest podobne, procesy
+   wykonały tę samą pracę, tylko rozłożoną. Jeśli `real` ≈ `user + sys` przy
+   `sequential` i `threads` — wątki nic nie dają (GIL); jeśli
+   `real` ≫ `user + sys` — zadanie czeka, i wtedy wątki lub `asyncio` pomagają.

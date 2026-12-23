@@ -560,13 +560,19 @@ def check_ex09() -> str:
 def check_ex10() -> str:
     """Ćw. 10: GIL — porównanie threads vs processes (gil_demo.py)."""
     text = _read_artifact("ex10_gil_notes.txt")
-    numbers = re.findall(r"\d+[.,]\d+", text)
-    if len(numbers) < 3 or not all(w in text.lower() for w in ("sequential", "threads", "processes")):
+    lines = text.lower().splitlines()
+    missing = [
+        mode for mode in ("sequential", "threads", "processes")
+        if not any(mode in line and re.search(r"\d+[.,]\d+", line) for line in lines)
+    ]
+    if missing:
         raise Fail(
-            "profiles/ex10_gil_notes.txt: oczekiwano trzech czasów (sequential, "
-            "threads, processes) z częścią dziesiętną, np. 'sequential 0.65 s'."
+            "profiles/ex10_gil_notes.txt: oczekiwano jednego wiersza na tryb (sequential, "
+            "threads, processes) z jego czasem z częścią dziesiętną, np. "
+            f"'sequential: <Czas> s'. Brakuje: {', '.join(missing)}."
         )
-    return f"profiles/ex10_gil_notes.txt: {len(numbers)} liczb, trzy tryby opisane"
+    numbers = re.findall(r"\d+[.,]\d+", text)
+    return f"profiles/ex10_gil_notes.txt: {len(numbers)} liczb, liczba z częścią dziesiętną w wierszu każdego z trzech trybów"
 
 
 def check_ex11() -> str:

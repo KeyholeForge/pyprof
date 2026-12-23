@@ -17,7 +17,7 @@ Po ukończeniu kursu umiesz:
 - zdiagnozować i naprawić CPU-bound wadę (pętla Pythona → operacja natywna) (ćw. 5)
 - znaleźć rosnący cache przez RSS, tracemalloc i memray, naprawić przez evikcję (ćw. 7-8)
 - odróżnić prawdziwy wyciek od cache testem „to samo żądanie × N”, **znaleźć, kto trzyma referencję** (`gc.get_referrers`) i naprawić wyciek rejestru dwiema drogami: graf współdzielony vs wyrejestrowanie (ćw. 9); sprawdzić pomiarem, czy mikrooptymalizacja ma znaczenie (★ Bonus B w ćw. 9)
-- wytłumaczyć i zademonstrować GIL — dlaczego wątki nie przyspieszają CPU-bound; **zdecydować „liczymy czy czekamy"** na podstawie czasu zegarowego i CPU (ćw. 10)
+- wytłumaczyć i zademonstrować GIL — dlaczego wątki nie przyspieszają kodu CPU-bound w czystym Pythonie; **zdecydować „liczymy czy czekamy"** na podstawie czasu zegarowego i CPU (ćw. 10)
 - wybrać tryb profilera (cpu / wall) przy starcie i zdiagnozować zamrożony event loop; rozpoznać trzy rodzaje blokady pętli (`sleep`, CPU, `fsync`) i **granice profilera próbkującego** — zawieszonej korutyny nie widać, tagi w `async def` się mieszają (ćw. 11, czytanka 11a)
 - zdiagnozować wady sieciowe (nowy klient per żądanie, sekwencyjny fan-out) przez **liczbę połączeń, czas i hak `trace`**, a nie przez szeroką ramkę w profilu (ćw. 12-13)
 - zdiagnozować wadę dyskową (nadmiarowy fsync): widoczną w wall, prawie niewidoczną w cpu; wiedzieć, czym macOS różni się od Linuksa (ćw. 14)
@@ -45,7 +45,7 @@ Po ukończeniu kursu umiesz:
 | 8   | `exercises/08.md`                     | ~40 min | RSS, tracemalloc i memray — diagnoza i naprawa cache miniatur bez limitu (W1) |
 | 9   | `exercises/09.md`                     | ~60 min | Prawdziwy wyciek pamięci (W1b): graf per żądanie w globalnej szynie — test „to samo żądanie × N”, tracemalloc/memray, `gc.get_referrers`, dwie naprawy + mini-incydent cache czy wyciek (koniec bloku C); ★ W7 |
 | —   | `exercises/09a-wspolbieznosc-gil-asyncio.md` | ~15 min | **Czytanka:** GIL, wątki, asyncio; „liczymy czy czekamy?" (przed blokiem D) |
-| 10  | `exercises/10.md`                     | ~30 min | GIL — dlaczego wątki nie przyspieszają CPU-bound (`gil_demo.py`) |
+| 10  | `exercises/10.md`                     | ~30 min | GIL — dlaczego wątki nie przyspieszają kodu CPU-bound w czystym Pythonie (`gil_demo.py`) |
 | 11  | `exercises/11.md`                     | ~45 min | Tryb wall przy starcie, zamrożona pętla (W6): `sleep`, CPU, `fsync`; granice profilera + mini-incydent (koniec bloku D) |
 | —   | `exercises/11a-io-sieci-dysku.md`     | ~20 min | **Czytanka:** I/O sieci i dysku + granice profilera próbkującego (przed blokiem E) |
 | 12  | `exercises/12.md`                     | ~30 min | TCP — nowy klient httpx per request (W3a): liczba połączeń → współdzielony klient |

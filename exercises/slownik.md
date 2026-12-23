@@ -114,7 +114,8 @@ wykonuje instrukcje na procesorze; NIE pokazuje czasu oczekiwania na I/O. →
 ćw. 5-6, domyślny tryb Pyroscope w tym kursie (`oncpu=True, gil_only=True`, tag `tryb=cpu`).
 
 **Pickle / serializacja (w kontekście ProcessPoolExecutor)** — konwersja
-argumentów i wyników funkcji do postaci przesyłalnej między procesami;
+funkcji (zapisywanej przez jej nazwę na poziomie modułu), jej argumentów i
+wyników do postaci przesyłalnej między procesami;
 koszt IPC przy `ProcessPoolExecutor`. → ćw. 10.
 
 **Płaskowyż (RSS)** — poziom, na którym pamięć procesu przestaje rosnąć mimo

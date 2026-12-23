@@ -1,10 +1,10 @@
 """solutions/gil_demo.py — demo GIL contention (ćwiczenie 10, W5).
 
 Ten skrypt NIE jest częścią serwisu pixelforge — to samodzielny, uruchamiany
-ręcznie program demonstrujący, dlaczego wątki (threading) NIE przyspieszają
-obliczeń CPU-bound w CPythonie (GIL pozwala tylko jednemu wątkowi na raz
-wykonywać bajtkod Pythona), a procesy (multiprocessing) — tak, bo każdy
-proces ma WŁASNY interpreter i WŁASNY GIL.
+ręcznie program demonstrujący, dlaczego w zwykłym buildzie CPythona wątki (threading)
+NIE przyspieszają obliczeń CPU-bound w czystym Pythonie (GIL pozwala tylko jednemu
+wątkowi na raz wykonywać bajtkod Pythona w jednym interpreterze), a procesy
+(multiprocessing) mogą, bo każdy proces ma WŁASNY interpreter i WŁASNY GIL.
 
 Zadanie CPU-bound: liczenie liczb pierwszych w zadanym zakresie (czysty
 Python, bez żadnej biblioteki C zwalniającej GIL) — analogiczne do wady W2
@@ -21,18 +21,18 @@ Użycie:
     python solutions/gil_demo.py processes 4       # 4 procesy (oczekiwanie: przyspieszenie)
 
 Skrypt trwa kilka-kilkanaście sekund w trybie sequential/threads — dość długo, żeby
-podpiąć py-spy z drugiego terminala (macOS wymaga sudo; Linux: --cap-add SYS_PTRACE):
-    sudo py-spy dump --pid $(pgrep -f gil_demo | head -1) --locals
-    sudo py-spy top --gil --pid $(pgrep -f gil_demo | head -1)
-    py-spy record --gil --threads -d 5 -o profiles/ex10_gil.svg --pid <PID>
+podpiąć py-spy (macOS wymaga sudo; Linux: --cap-add SYS_PTRACE). Nowy przebieg do każdego odczytu:
+    python solutions/gil_demo.py threads 4 & PID=$!; sleep 1; sudo py-spy dump --pid $PID; wait $PID
+    python solutions/gil_demo.py threads 4 & PID=$!; sleep 1; sudo py-spy record --gil --threads -d 5 -r 100 -f raw -o profiles/ex10_gil.txt --pid $PID; wait $PID
 UWAGA: opcja --gil jest argumentem PODPOLECENIA (`py-spy top --gil`), nie py-spy
 (`py-spy --gil top` zwraca błąd).
-`py-spy top --gil` pokazuje, że w danej chwili TYLKO JEDEN wątek trzyma GIL.
-W trybie `processes` każdy proces ma osobny PID i własny GIL.
+`py-spy top --gil` i `record --gil` zostawiają tylko wątek, który trzyma GIL: pokazują, kto
+go trzyma, a nie jak długo czekają pozostałe. W trybie `processes` każdy proces ma osobny PID
+i własny GIL.
 
-Python free-threaded (3.14t, `sys._is_gil_enabled() == False`) NIE ma GIL-a — tam
-wątki przyspieszają. Wyniki z ćwiczenia dotyczą zwykłego buildu z GIL-em; skrypt
-wypisuje, który build uruchomiłeś.
+Python free-threaded (3.14t, `sys._is_gil_enabled()` zwykle `False`) NIE ma GIL-a — tam
+wątki mogą liczyć równolegle (porównuj threads z sequential w tym buildzie). Wyniki z
+ćwiczenia dotyczą zwykłego buildu z GIL-em; skrypt wypisuje, który build uruchomiłeś.
 """
 
 from __future__ import annotations
@@ -89,8 +89,8 @@ def run_processes(n_workers: int) -> int:
 
 
 def _count_primes_star(args: tuple[int, int]) -> int:
-    # Funkcja na poziomie modułu (nie lambda) — multiprocessing musi ją zpicklować
-    # (na macOS domyślny start method to "spawn").
+    # Funkcja na poziomie modułu (nie lambda) — ProcessPoolExecutor ją pickluje, żeby wysłać
+    # ją do procesu roboczego, przy każdej metodzie startu (na macOS domyślnie "spawn").
     return count_primes(*args)
 
 
