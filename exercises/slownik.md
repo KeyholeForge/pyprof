@@ -42,15 +42,18 @@ wątku, zarządzająca wykonaniem wielu coroutine'ów; przełącza między nimi 
 
 **Fan-out** — jedno żądanie inicjujące wiele niezależnych operacji I/O;
 sekwencyjny fan-out sumuje czasy, równoległy (`asyncio.gather`) ogranicza
-czas do najwolniejszej operacji. → ćw. 12-13.
+czas do mniej więcej najwolniejszej operacji, o ile operacje nie dzielą wąskiego
+gardła (limitu puli połączeń, `Semaphore`, serwera). → ćw. 12-13.
 
 **Flamegraf** — wizualizacja profilu stosu wywołań: oś Y = głębokość stosu,
 oś X = agregacja próbek (NIE czas), szerokość ramki = self/total time. →
 ćw. 2, 4.
 
-**fsync** — wywołanie systemowe (`os.fsync`) wymuszające fizyczny zapis
-danych z bufora systemu plików na nośnik, blokujące do zakończenia; kosztowne
-przy częstym wywoływaniu. → ćw. 14.
+**fsync** — wywołanie systemowe (`os.fsync`), które prosi system o zapis danych
+pliku z page cache na nośnik i blokuje wywołujący wątek, dopóki system nie zgłosi
+końca (zwalnia GIL); kosztowne przy częstym wywoływaniu. Jak mocna jest gwarancja,
+zależy od systemu i dysku: na macOS zwykły `fsync` nie opróżnia cache dysku,
+robi to `fcntl(fd, F_FULLFSYNC)`. → ćw. 14.
 
 **GC (Garbage Collector) generacyjny** — mechanizm CPythona wykrywający
 CYKLE referencji (których refcounting sam nie usunie); dzieli obiekty na 3
@@ -71,11 +74,12 @@ build); istnieje głównie by uprościć bezpieczeństwo refcountingu. Sprawia, 
 
 **gil_only (Pyroscope)** — parametr klienta: True = próbkuj tylko wątki trzymające
 GIL (pomija śpiące i czekające), False = także wątki czekające. W trybie wall musi
-być False, inaczej `sleep` czy `fsync` znikają z profilu. → ćw. 1, 11.
+być False, inaczej `sleep` czy `fsync` znikają z profilu. → ćw. 1, 11, 14.
 
 **idle (próbki bezczynne)** — próbki wątków, które nic nie robią (np. czekają na
 zadanie w puli: `Condition.wait`). W trybie wall potrafią stanowić większość
-profilu całego serwisu; filtruj po `endpoint`. → ćw. 11.
+profilu całego serwisu; filtruj po `endpoint` (w handlerach `async def` tag siedzi
+na wątku pętli, więc czekanie pętli w `select()` i tak może trafić pod niego). → ćw. 11.
 
 **Interpreter loop** — główna pętla CPython (`ceval.c`), pobierająca,
 dekodująca i wykonująca kolejne instrukcje bytecode; źródło narzutu
@@ -104,7 +108,7 @@ raport `memray flamegraph --leaks` pokazuje tylko nieuwolnione (żywe) alokacje.
 ćw. 7-9.
 
 **Off-CPU / wall-clock (profil)** — profil liczący cały upływający czas,
-włącznie z oczekiwaniem na I/O (sieć, dysk, `sleep`) — w przeciwieństwie do
+włącznie z czekaniem na wątku (blokujące wywołanie sieciowe, dysk, `sleep`) — w przeciwieństwie do
 on-CPU. W tym kursie: `oncpu=False, gil_only=False`, wybierany RAZ przy starcie
 procesu (`PYROSCOPE_WALL=1`, tag `tryb=wall`); ponowne `pyroscope.configure()` przy
 działającym agencie jest odrzucane (zwraca `False`), więc w tym kursie przełączamy
