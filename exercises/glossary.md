@@ -53,15 +53,18 @@ at `await`s that actually suspend. → ex. 11.
 
 **Fan-out** — one request initiating many independent I/O operations;
 sequential fan-out adds up the times, parallel fan-out (`asyncio.gather`) limits the
-time to that of the slowest operation. → ex. 12-13.
+time to about that of the slowest operation, as long as the operations share no
+bottleneck (the connection pool limit, a `Semaphore`, the server). → ex. 12-13.
 
 **Flame graph** — a visualization of a call-stack profile: the Y axis = stack depth,
 the X axis = aggregation of samples (NOT time), frame width = self/total time. →
 ex. 2, 4.
 
-**fsync** — a system call (`os.fsync`) that forces the physical write of
-data from the file system buffer to the storage medium, blocking until it completes; expensive
-when called often. → ex. 14.
+**fsync** — a system call (`os.fsync`) that asks the system to write a file's data
+from the page cache to the storage device and blocks the calling thread until it
+reports completion (it releases the GIL); expensive when called often. How strong
+the guarantee is depends on the system and the disk: on macOS a plain `fsync`
+does not flush the disk's cache, `fcntl(fd, F_FULLFSYNC)` does. → ex. 14.
 
 **GC (generational garbage collector)** — the CPython mechanism that detects
 reference CYCLES (which refcounting alone will not remove); it divides objects into 3
@@ -82,11 +85,13 @@ build); it exists mainly to simplify the safety of refcounting. It makes
 
 **gil_only (Pyroscope)** — a client parameter: True = sample only the threads holding the
 GIL (skips sleeping and waiting ones), False = the waiting threads as well. In wall mode it must
-be False, otherwise `sleep` or `fsync` disappear from the profile. → ex. 1, 11.
+be False, otherwise `sleep` or `fsync` disappear from the profile. → ex. 1, 11, 14.
 
 **idle (idle samples)** — samples of threads that are doing nothing (e.g. waiting for a
 task in a pool: `Condition.wait`). In wall mode they can make up most of
-the profile of the whole service; filter by `endpoint`. → ex. 11.
+the profile of the whole service; filter by `endpoint` (in `async def` handlers the tag
+sits on the loop thread, so the loop's waiting in `select()` can still land under
+it). → ex. 11.
 
 **Interpreter loop** — the main CPython loop (`ceval.c`) that fetches,
 decodes and executes successive bytecode instructions; the source of the
@@ -103,7 +108,7 @@ the report `memray flamegraph --leaks` shows only unfreed (live) allocations. �
 ex. 7-9.
 
 **Off-CPU / wall-clock (profile)** — a profile that counts all elapsed time,
-including waiting for I/O (network, disk, `sleep`) — as opposed to
+including waiting on a thread (a blocking network call, disk, `sleep`) — as opposed to
 on-CPU. In this course: `oncpu=False, gil_only=False`, chosen ONCE at startup of the
 process (`PYROSCOPE_WALL=1`, tag `mode=wall`); calling `pyroscope.configure()` again
 while the agent is running is refused (it returns `False`), so this course switches
