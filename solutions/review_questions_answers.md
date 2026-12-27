@@ -457,3 +457,38 @@ mode) and the disk exercise 14.
    connection per fetch before the fix and only a few after it); the single-fetch time (in an earlier run of mine about 70 → 31 ms) and the
    CPU per fetch show the cost of the flaw, but do not by themselves show that
    it comes from connections.
+
+## Exercise 13 — Fan-out
+
+1. Because by default the first exception in any of the coroutines is propagated
+   straight to the `await` on `gather` — the endpoint fails (HTTP 500) and the
+   results of the other fetches are lost, even those that have already finished.
+   The fetches still in progress are **not cancelled**: they keep running (and
+   saving their files) after the error has been returned. `return_exceptions=True`
+   or catching the error inside `_one` turns the failure into an ordinary result.
+2. Because sequentiality is the *order in time* of consecutive `await`s, not work
+   standing on a thread. A suspended coroutine is not on any thread's stack, so
+   the profile has nothing of it to sample — you see mostly the waiting loop
+   (`KqueueSelector.select` on macOS, `EpollSelector.select` on Linux), which
+   tells you neither which request it is waiting for nor that the fetches go one
+   by one. The request time and the `trace` hook show it directly: in the
+   sequential version each request goes out only after the response to the
+   previous one (each gap is one whole fetch), in `gather` all eight go out
+   almost at the same time. "Stands on a thread" (`time.sleep` in an
+   `async def`) differs from "a suspended coroutine" in that in the first case
+   the thread really is in the function.
+3. Because waiting for the network is not work for the thread. Each fetch sends
+   its request and, at the `await`, gives control back to the event loop; the
+   loop waits in one `select()` call for all the sockets at once and resumes the
+   coroutine whose response has arrived. The GIL does not explain the gain: it
+   limits several threads running Python bytecode, and here there is one thread.
+   The speedup comes from OVERLAPPING the waits on I/O, not from running anything
+   in parallel.
+4. Without the delay there is almost nothing to overlap: what is left of the
+   batch time is the local work — handling the request and saving the files
+   (`save_bytes`) — and a short round trip to `origin`. `gather` does not overlap
+   the local work, because it runs on the loop thread one piece after another
+   (in an earlier run of mine a batch of 8 URLs took about 17–24 ms sequentially
+   and about 17–19 ms with `gather`). The gain is largest with a large RTT (a
+   remote API, another region), a slow upstream or many independent hosts — the
+   longer the waiting relative to the local work, the more there is to overlap.

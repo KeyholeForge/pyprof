@@ -47,10 +47,9 @@ async def fetch_batch(urls: list[str]) -> list[dict]:
 
     NETWORK FLAW (F3b, exercise 13): the URLs are downloaded SEQUENTIALLY in a
     `for` loop - every `await fetch_one(url)` waits for the previous one to
-    finish. Time grows linearly with the number of URLs (8 URLs with a 25 ms
-    origin delay: about 270 ms sequentially vs about 42 ms in parallel). The
-    `await` wait is not visible in a sampling profile (no stack of a suspended
-    coroutine) - measure the time.
+    finish. The time is the sum of the fetches, so it grows with every URL.
+    The `await` wait is not visible in a sampling profile (a suspended
+    coroutine is not on any thread's stack) - measure the time.
     The fixed version (parallel downloads through `asyncio.gather` on a
     shared client): solutions/fetch_snippets.py.
     """
