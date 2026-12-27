@@ -432,3 +432,28 @@ mode) and the disk exercise 14.
    thread. `fsync` releases the GIL, so the cpu profile sees only the Python part of the
    write, while wall also shows the time the thread stands in `fsync`. You fix it in
    exercise 14.
+
+## Exercise 12 — TCP, the shared client
+
+1. The TCP handshake is an operation at the level of the SYSTEM/network — even if
+   you had a million Python objects pointing at the same connection, what counts
+   is the physical network connection; reusing the client lets the library REUSE
+   a real socket instead of opening a new one.
+2. Without `aclose()`, shutting down the application does not explicitly close
+   the pool. While the process keeps running, its connections and other
+   resources can linger, e.g. in tests that start and stop the application
+   many times in one process; the server may close its side on its own (nginx
+   here after 65 s of idleness). When the process exits, the operating system
+   releases its descriptors anyway, so the harm is a resource leak in
+   long-lived processes, not a broken shutdown. `aclose()` ties closing the
+   pool to the application's lifecycle.
+3. It shows the CPU work done with the GIL held: building the client and setting up
+   the connection (`_connect` with the functions it calls; it can be the wider of the two).
+   It misses waiting for the network (`await`: a suspended coroutine is not on the thread's
+   stack) and the part of building the client that runs with the GIL released (loading the
+   CA certificates in OpenSSL; `gil_only=True` skips it). In wall, look for the constructor
+   and, separately, for the event loop waiting in `select`. The **connection count** settles it
+   most reliably (`nginx_status`, for a checked series of 200 fetches: the estimated count is about one
+   connection per fetch before the fix and only a few after it); the single-fetch time (in an earlier run of mine about 70 → 31 ms) and the
+   CPU per fetch show the cost of the flaw, but do not by themselves show that
+   it comes from connections.
