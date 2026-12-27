@@ -427,3 +427,27 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    `fsync` — na wątku pętli. `fsync` zwalnia GIL, więc profil cpu widzi tylko
    pythonową część zapisu, a wall także czas, w którym wątek stoi w `fsync`. Naprawa
    w ćwiczeniu 14.
+
+## Ćwiczenie 12 — TCP, współdzielony klient
+
+1. Handshake TCP to operacja na poziomie SYSTEMU/sieci — nawet gdybyś miał
+   milion obiektów Pythona wskazujących na to samo połączenie, to liczy się
+   fizyczne połączenie sieciowe; reużycie klienta pozwala bibliotece
+   REUŻYĆ realny socket zamiast otwierać nowy.
+2. Bez `aclose()` zamknięcie aplikacji nie zamyka jawnie puli. Dopóki proces
+   działa, jej połączenia i inne zasoby mogą zostać, np. w testach, które
+   wiele razy uruchamiają i zatrzymują aplikację w jednym procesie; serwer
+   może sam zamknąć swoją stronę (tu nginx po 65 s bezczynności). Po
+   zakończeniu procesu system i tak zwalnia jego deskryptory, więc szkodą jest
+   wyciek zasobów w długo żyjących procesach, a nie zepsute zamknięcie.
+   `aclose()` wiąże zamknięcie puli z cyklem życia aplikacji.
+3. Widać pracę CPU wykonaną z GIL: budowę klienta i nawiązywanie połączenia
+   (`_connect` razem z funkcjami, które wywołuje; ta ramka może być szersza z tych dwóch).
+   Nie widać czekania na sieć (`await`: zawieszonej korutyny nie ma na stosie wątku) ani tej
+   części budowy klienta, która idzie ze zwolnionym GIL (ładowanie certyfikatów CA w OpenSSL;
+   `gil_only=True` ją pomija). W wall szukaj konstruktora, a osobno pętli czekającej w `select`.
+   Najpewniej rozstrzyga **liczba połączeń** (`nginx_status`, dla sprawdzonej
+   serii 200 pobrań: szacunek wynosi ok. jedno połączenie na
+   pobranie przed naprawą i tylko kilka po niej); czas pojedynczego pobrania (w
+   moim wcześniejszym przebiegu ok. 70 → 31 ms) i CPU na pobranie pokazują koszt wady, ale same nie
+   pokazują, że pochodzi z połączeń.
