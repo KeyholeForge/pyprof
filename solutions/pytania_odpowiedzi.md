@@ -485,3 +485,42 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    największy przy dużym RTT (zdalne API, inna strefa), wolnym upstreamie albo
    wielu niezależnych hostach — im dłuższe oczekiwanie względem pracy lokalnej,
    tym więcej do nałożenia.
+
+## Ćwiczenie 14 — Dysk
+
+1. System operacyjny buforuje zapisy WEWNĘTRZNIE niezależnie od tego, jak
+   duże kawałki podajesz w `write()` — dzielenie na małe kawałki po stronie
+   Pythona nie zmienia tego, co i tak dzieje się w warstwie systemowej;
+   jedyne co robi, to mnoży liczbę wywołań systemowych.
+2. Tylko wtedy, gdy każdy kawałek sam w sobie jest użytecznym punktem
+   odzyskania, który musi przetrwać awarię systemu albo utratę zasilania — np.
+   dziennik dopisywany na końcu, w którym każdy wpis potwierdzasz komuś dopiero,
+   gdy jest na urządzeniu, a po restarcie wznawiasz od ostatniego pełnego wpisu.
+   Sama śmierć procesu nie jest takim przypadkiem: dane przekazane systemowi
+   przez `flush()` przeżywają ją z `fsync` i bez niego; z procesem ginie tylko
+   to, co jest jeszcze w buforze Pythona. Dla całego obrazu, który przydaje się
+   dopiero kompletny, `fsync` po każdym kawałku nie daje użytecznego punktu
+   odzyskania: po awarii w połowie plik i tak jest niekompletny. Jeden `fsync`
+   na końcu też nie robi z zapisu „wszystko albo nic": awaria wciąż może
+   zostawić obcięty plik. Do tego zapisuje się plik tymczasowy, robi na nim
+   `fsync` i przenosi go na miejsce przez `os.replace()` (na Linuksie także
+   `fsync` katalogu).
+3. `os.fsync` zwalnia GIL na czas czekania na urządzenie, a w trybie cpu
+   (`oncpu=True, gil_only=True`) profiler próbkuje tylko wątek, który trzyma GIL
+   i działa na CPU — wątek stojący w `fsync` jest więc niewidoczny. Tryb wall
+   (`oncpu=False, gil_only=False`) próbkuje też wątki czekające bez GIL, a
+   czekanie trafia na `save_bytes`, funkcję Pythona, która wywołała `fsync`.
+4. Bo to inny rodzaj I/O: raport OTWIERA wiele plików (`Image.open`, `exists` i
+   `stat` dla każdego wiersza raportu; w kółko te same 100 plików z puli,
+   prawdopodobnie z page cache) i nic nie zapisuje, więc buforowanie ZAPISU i
+   `fsync` nie mają z tym nic wspólnego. Koszt bierze się z LICZBY operacji
+   otwarcia pliku, więc zmniejszyć go można tylko, nie otwierając plików (np.
+   cache metadanych) albo skracając raport.
+5. Na Linuksie `fsync` opróżnia też cache zapisu dysku, jeśli dysk go ma, więc na
+   takim dysku każde ze 185 wywołań może kosztować realny czas; na macOS
+   `os.fsync` przekazuje dane do dysku bez opróżniania jego cache (robi to
+   dopiero `F_FULLFSYNC`), więc zwykle jest dużo tańszy, a cała wada kosztuje
+   odpowiednio mniej (porównaj swoje wyniki `os.fsync` i `F_FULLFSYNC` z kroku
+   5). Realny koszt zależy od dysku: na SSD, który chroni swój cache przed
+   zanikiem zasilania, albo w RAM (tmpfs) nawet linuksowy `fsync` jest zwykle
+   tani.

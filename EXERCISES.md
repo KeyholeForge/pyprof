@@ -20,7 +20,7 @@ Po ukończeniu kursu umiesz:
 - wytłumaczyć i zademonstrować GIL — dlaczego wątki nie przyspieszają kodu CPU-bound w czystym Pythonie; **zdecydować „liczymy czy czekamy"** na podstawie czasu zegarowego i CPU (ćw. 10)
 - wybrać tryb profilera (cpu / wall) przy starcie i zdiagnozować zamrożony event loop; rozpoznać trzy rodzaje blokady pętli (`sleep`, CPU, `fsync`) i **granice profilera próbkującego** — zawieszonej korutyny nie widać, tagi w `async def` się mieszają (ćw. 11, czytanka 11a)
 - zdiagnozować wady sieciowe (nowy klient per żądanie, sekwencyjny fan-out) przez **liczbę połączeń, czas i hak `trace`**, a nie przez szeroką ramkę w profilu (ćw. 12-13)
-- zdiagnozować wadę dyskową (nadmiarowy fsync): widoczną w wall, prawie niewidoczną w cpu; wiedzieć, czym macOS różni się od Linuksa (ćw. 14)
+- zdiagnozować wadę dyskową (nadmiarowy fsync): wyraźną w wall, dużo mniejszą w cpu; wiedzieć, czym macOS różni się od Linuksa (ćw. 14)
 - porównać profile dwóch wersji aplikacji po tagu `version` i wykryć regresję wydajności (ćw. 15)
 - zdiagnozować incydent z wieloma wadami naraz WYŁĄCZNIE przez narzędzia, dobierając narzędzie do rodzaju czekania i rozdzielając nakładające się objawy (ćw. 16)
 

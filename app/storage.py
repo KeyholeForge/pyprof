@@ -18,11 +18,11 @@ def save_bytes(path: Path, data: bytes, chunk_size: int = DEFAULT_CHUNK_SIZE) ->
 
     WADA WYDAJNOŚCIOWA (W4, ćwiczenie 14 — dysk): dane są zapisywane małymi
     kawałkami (`chunk_size`), a po KAŻDYM kawałku wywołujemy `f.flush()` +
-    `os.fsync(f.fileno())`. To wymusza fizyczny zapis na nośnik (nie tylko do
-    bufora systemu plików) po każdym chunku, zamiast zbuforować cały zapis
-    i zsynchronizować go raz na końcu. Pod obciążeniem loadgenu widać to jako:
-      - wysoki czas w I/O w profilu wall-clock (oncpu=False, ćwiczenie 11),
-      - mnóstwo wywołań fsync()/write() w `py-spy dump --locals` lub strace,
+    `os.fsync(f.fileno())`. To prosi system o przepchnięcie danych na nośnik (nie
+    tylko do bufora systemu plików) po każdym kawałku, zamiast zbuforować cały zapis
+    i zsynchronizować go raz na końcu. Pod obciążeniem loadgenu może to być widać jako:
+      - wysoki czas w I/O w profilu wall-clock (oncpu=False, gil_only=False, ćwiczenie 11),
+      - `fsync` na stosie w `py-spy dump`, mnóstwo wywołań fsync()/write() w strace (Linux),
       - throughput zapisu dużo niższy niż surowa przepustowość dysku.
     Naprawiona wersja (bufor + jeden zapis + jeden fsync na końcu, albo bez
     fsync wcale jeśli trwałość nie jest wymagana): solutions/storage_fragmenty.py.

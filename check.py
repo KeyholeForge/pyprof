@@ -630,15 +630,64 @@ def check_ex13() -> str:
 
 
 def check_ex14() -> str:
-    """Ćw. 14: naprawa W4 — bufor + jeden zapis/fsync zamiast fsync per chunk."""
-    src = _read(APP_DIR / "storage.py")
-    if "for offset in range(0, len(data), chunk_size):" in src:
+    """Ćw. 14: naprawa W4 — bufor + jeden zapis/fsync zamiast fsync per chunk.
+
+    Test działania, nie szukanie tekstu: save_bytes zapisuje plik testowy 2 MiB w katalogu
+    tymczasowym, a my liczymy wywołania os.fsync (W4 robi jedno na każdy kawałek 8 KiB,
+    naprawa najwyżej jedno; brak fsync też przechodzi, zob. docstring save_bytes).
+    """
+    import importlib
+    import os
+    import tempfile
+
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    try:
+        storage = importlib.import_module("app.storage")
+    except Exception as exc:  # noqa: BLE001
+        raise Fail(f"Nie da się zaimportować app.storage: {exc!r}")
+    data = os.urandom(2 * 1024 * 1024)  # większy niż każdy plik korpusu (≤ 1,5 MB)
+    calls = 0
+    real_fsync = os.fsync
+
+    def counting_fsync(fd: int) -> None:
+        nonlocal calls
+        calls += 1
+        real_fsync(fd)
+
+    # każda nazwa, pod którą app.storage trzyma os.fsync (też `from os import fsync as ...`)
+    aliases = [name for name, value in vars(storage).items() if value is real_fsync]
+    with tempfile.TemporaryDirectory(prefix="ex14check-") as tmp:
+        path = Path(tmp) / "ex14check.bin"
+        os.fsync = counting_fsync
+        for name in aliases:
+            setattr(storage, name, counting_fsync)
+        try:
+            storage.save_bytes(path, data)
+        except Exception as exc:  # noqa: BLE001
+            raise Fail(f"app/storage.py: save_bytes rzuciło wyjątek: {exc!r}")
+        finally:
+            os.fsync = real_fsync
+            for name in aliases:
+                setattr(storage, name, real_fsync)
+        written = path.read_bytes() if path.exists() else b""
+    if len(written) != len(data):
         raise Fail(
-            "app/storage.py: save_bytes wciąż dzieli zapis na chunki z "
-            "flush()+fsync() po każdym — zamień na jeden f.write(data) + jeden "
-            "fsync (patrz solutions/storage_fragmenty.py)."
+            f"app/storage.py: save_bytes zapisało {len(written)} B zamiast {len(data)} B, "
+            "które dostało — plik musi zawierać dokładnie te dane."
         )
-    return "app/storage.py: save_bytes zapisuje jednym write() (bez fsync per chunk)"
+    if written != data:
+        raise Fail(
+            "app/storage.py: save_bytes zapisało właściwą liczbę bajtów, ale nie te dane, "
+            "które dostało — plik musi zawierać dokładnie te dane."
+        )
+    if calls > 1:
+        raise Fail(
+            f"app/storage.py: save_bytes wywołało fsync {calls} razy dla jednego pliku 2 MiB "
+            "— zapisz całość jednym f.write(data) i wywołaj fsync najwyżej raz, na końcu "
+            "(patrz solutions/storage_fragmenty.py)."
+        )
+    return f"app/storage.py: save_bytes zapisuje dane poprawnie, najwyżej jeden fsync na plik ({calls} dla pliku 2 MiB)"
 
 
 def check_ex15() -> str:
