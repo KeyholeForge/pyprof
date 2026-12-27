@@ -492,3 +492,42 @@ mode) and the disk exercise 14.
    and about 17–19 ms with `gather`). The gain is largest with a large RTT (a
    remote API, another region), a slow upstream or many independent hosts — the
    longer the waiting relative to the local work, the more there is to overlap.
+
+## Exercise 14 — Disk
+
+1. The operating system buffers writes INTERNALLY regardless of how large the
+   chunks you pass to `write()` are — splitting into small chunks on the Python
+   side does not change what happens in the system layer anyway; all it does is
+   multiply the number of syscalls.
+2. Only when every chunk on its own is a useful recovery point that must survive
+   a system crash or a power loss — for example an append-only log or journal,
+   where each record is confirmed to someone only after it is on the device, and
+   after a restart you continue from the last complete record. The death of the
+   process alone is not such a case: data already handed to the OS with
+   `flush()` survives it with or without `fsync`; only what is still in Python's
+   buffer dies with the process. For a whole image, which is useful only when
+   complete, per-chunk `fsync` gives no useful recovery point: after a crash in
+   the middle the file is incomplete either way. One `fsync` at the end does not
+   make the write all-or-nothing either: a crash can still leave a truncated
+   file. For that you write to a temporary file, `fsync` it and move it into
+   place with `os.replace()` (on Linux also `fsync` the directory).
+3. `os.fsync` releases the GIL while it waits for the device, and in cpu mode
+   (`oncpu=True, gil_only=True`) the profiler samples only a thread that holds
+   the GIL and runs on the CPU — so a thread standing in `fsync` is invisible.
+   Wall mode (`oncpu=False, gil_only=False`) also samples threads that wait
+   without the GIL, and the waiting lands on `save_bytes`, the Python function
+   that called `fsync`.
+4. Because it is a different kind of I/O: the report OPENS many files
+   (`Image.open`, `exists` and `stat` for every report row; the same 100 pool
+   files over and over, probably from the page cache) and writes nothing, so
+   buffering a WRITE and `fsync` have nothing to do with it. The cost comes from
+   the NUMBER of file-open operations, so you can reduce it only by not opening
+   the files (e.g. a metadata cache) or by shortening the report.
+5. On Linux `fsync` also flushes the disk's write cache, if there is one, so on
+   such a disk each of the 185 calls can cost real time; on macOS `os.fsync`
+   hands the data to the drive without flushing its cache (only `F_FULLFSYNC`
+   does), so it is usually much cheaper, and the whole flaw costs
+   correspondingly less (compare your `os.fsync` and `F_FULLFSYNC` results from
+   step 5). The real cost depends on the disk: with an SSD that protects its
+   cache against power loss, or in RAM (tmpfs), even a Linux `fsync` is usually
+   cheap.

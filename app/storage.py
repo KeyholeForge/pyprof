@@ -18,11 +18,11 @@ def save_bytes(path: Path, data: bytes, chunk_size: int = DEFAULT_CHUNK_SIZE) ->
 
     PERFORMANCE FLAW (F4, exercise 14 — disk): the data is written in small
     chunks (`chunk_size`), and after EVERY chunk we call `f.flush()` +
-    `os.fsync(f.fileno())`. This forces a physical write to the storage medium
-    (not just to the file system buffer) after every chunk, instead of buffering
-    the whole write and syncing it once at the end. Under loadgen traffic this shows up as:
-      - high time in I/O in a wall-clock profile (oncpu=False, exercise 11),
-      - lots of fsync()/write() calls in `py-spy dump --locals` or strace,
+    `os.fsync(f.fileno())`. This asks the system to push the data to the storage
+    device (not just to the file system buffer) after every chunk, instead of buffering
+    the whole write and syncing it once at the end. Under loadgen traffic this can show up as:
+      - high time in I/O in a wall-clock profile (oncpu=False, gil_only=False, exercise 11),
+      - `fsync` on the stack in `py-spy dump`, many fsync()/write() calls in strace (Linux),
       - write throughput far lower than the raw disk bandwidth.
     The fixed version (a buffer + one write + one fsync at the end, or no
     fsync at all if durability is not required): solutions/storage_snippets.py.

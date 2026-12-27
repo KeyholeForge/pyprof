@@ -20,7 +20,7 @@ After finishing the course you can:
 - explain and demonstrate the GIL — why threads do not speed up pure-Python CPU-bound code; **decide "are we computing or waiting"** from wall-clock time and CPU time (ex. 10)
 - choose the profiler mode (cpu / wall) at startup and diagnose a frozen event loop; recognize three kinds of loop blocking (`sleep`, CPU, `fsync`) and the **limits of a sampling profiler** — a suspended coroutine is invisible, tags in `async def` get mixed up (ex. 11, reading 11a)
 - diagnose network flaws (a new client per request, sequential fan-out) through the **connection count, the time and the `trace` hook**, not through a wide frame in the profile (ex. 12-13)
-- diagnose a disk flaw (excess fsync): visible in wall, almost invisible in cpu; know how macOS differs from Linux (ex. 14)
+- diagnose a disk flaw (excess fsync): clear in wall, much smaller in cpu; know how macOS differs from Linux (ex. 14)
 - compare the profiles of two versions of the application by the `version` tag and detect a performance regression (ex. 15)
 - diagnose an incident with several flaws at once ONLY through tools, choosing the tool for the kind of waiting and separating overlapping symptoms (ex. 16)
 
