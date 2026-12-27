@@ -451,3 +451,37 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    pobranie przed naprawą i tylko kilka po niej); czas pojedynczego pobrania (w
    moim wcześniejszym przebiegu ok. 70 → 31 ms) i CPU na pobranie pokazują koszt wady, ale same nie
    pokazują, że pochodzi z połączeń.
+
+## Ćwiczenie 13 — Fan-out
+
+1. Bo domyślnie pierwszy wyjątek w którejkolwiek korutynie trafia od razu do
+   `await` na `gather` — endpoint kończy się błędem (HTTP 500), a wyniki
+   pozostałych pobrań przepadają, także tych, które już się skończyły.
+   Pobrania jeszcze w toku **nie są anulowane**: działają dalej (i zapisują
+   swoje pliki) już po zwróceniu błędu. `return_exceptions=True` albo łapanie
+   błędu w `_one` zamienia błąd w zwykły wynik.
+2. Bo sekwencyjność to *kolejność w czasie* kolejnych `await`, a nie praca stojąca na
+   wątku. Zawieszonej korutyny nie ma na stosie żadnego wątku, więc profil nie ma
+   jej czego zapróbkować — widzisz głównie czekającą pętlę (`KqueueSelector.select`
+   na macOS, `EpollSelector.select` na Linuksie), która nie mówi, na które
+   żądanie czeka ani że pobrania idą po kolei. Czas żądania i hak `trace`
+   pokazują to wprost: w wersji sekwencyjnej każde żądanie wychodzi dopiero po
+   odpowiedzi na poprzednie (każdy odstęp to całe jedno pobranie), w `gather`
+   wszystkie osiem wychodzi niemal w tej samej chwili. „Stoi na wątku"
+   (`time.sleep` w `async def`) różni się od „zawieszona korutyna" tym, że
+   w pierwszym przypadku wątek faktycznie jest w funkcji.
+3. Bo czekanie na sieć nie jest pracą wątku. Każde pobranie wysyła żądanie i
+   w punkcie `await` oddaje sterowanie pętli zdarzeń; pętla czeka jednym
+   wywołaniem `select()` na wszystkie gniazda naraz i wznawia tę korutynę, do
+   której przyszła odpowiedź. GIL nie tłumaczy tego zysku: ogranicza kilka
+   wątków wykonujących bajtkod Pythona, a tu wątek jest jeden. Przyspieszenie
+   bierze się z NAKŁADANIA SIĘ oczekiwań na I/O, a nie z równoległego wykonywania
+   czegokolwiek.
+4. Bez opóźnienia prawie nie ma czego nakładać: z czasu batcha zostaje praca
+   lokalna — obsługa żądania i zapis plików (`save_bytes`) — oraz krótka droga
+   do `origin` i z powrotem. Pracy lokalnej `gather` nie nakłada, bo działa ona
+   na wątku pętli kawałek po kawałku (w moim wcześniejszym przebiegu batch 8 URL-i
+   trwał ok. 17–24 ms sekwencyjnie i ok. 17–19 ms z `gather`). Zysk jest
+   największy przy dużym RTT (zdalne API, inna strefa), wolnym upstreamie albo
+   wielu niezależnych hostach — im dłuższe oczekiwanie względem pracy lokalnej,
+   tym więcej do nałożenia.

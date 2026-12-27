@@ -46,9 +46,9 @@ async def fetch_batch(urls: list[str]) -> list[dict]:
 
     WADA SIECIOWA (W3b, ćwiczenie 13): URL-e są pobierane SEKWENCYJNIE w pętli
     `for` — każdy `await fetch_one(url)` czeka na zakończenie poprzedniego.
-    Czas rośnie liniowo z liczbą URL-i (8 URL-i przy opóźnieniu origin 25 ms:
-    ok. 270 ms sekwencyjnie wobec ok. 42 ms równolegle). Czekania `await` nie widać
-    w profilu próbkującym (brak stosu zawieszonej korutyny) — mierz czas.
+    Czas jest sumą pobrań, więc rośnie z każdym URL-em. Czekania `await` nie
+    widać w profilu próbkującym (zawieszonej korutyny nie ma na stosie żadnego
+    wątku) — mierz czas.
     Naprawiona wersja (równoległe pobieranie przez `asyncio.gather` na
     współdzielonym kliencie): solutions/fetch_fragmenty.py.
     """
