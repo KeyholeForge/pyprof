@@ -568,3 +568,30 @@ mode) and the disk exercise 14.
    the operations recorded by loadgen is a descriptive ratio for that run, not the
    cost of a call or of a request that runs this function; the profile can also
    include the upload of the pool, which loadgen does not count in its summary.
+
+## Exercise 16 — Final
+
+The questions in this exercise concern YOUR OWN diagnosis process — there is no
+single correct answer. Reference points:
+1. It is hardest to separate flaws with overlapping symptoms. In this final the `/health`
+   tail has at least two possible sources: sepia (F2), whose pool threads hold the GIL,
+   and F6, which blocks the event loop for 0.3 s at a time. In my isolation test the tail was
+   still there without F2, and about as large as in the final without F6 — so the tail
+   does not show that F6 is there. The profile separates them: F2 is visible in
+   cpu and wall, F6 only in wall (`fetch_image`). The second pitfall: F1 has no signal at
+   all in phase A — without a separate memory phase the conclusion "memory is fine" would
+   be false.
+2. No single tool is enough. Pyroscope in wall mode comes closest to being
+   "universal" (it shows CPU and blocking on a thread), but it does not attribute waiting on an
+   `await` to the waiting request (F3: there the connection counter and timing decide), it will not show memory
+   growth over time (F1: RSS and `tracemalloc`/memray) and it cannot on its own tell which
+   flaws cause a symptom with more than one possible cause (you need an isolation test
+   with a `/health` measurement).
+3. Without a profiler you will detect: F3 (the connection counter `accepts` ≈ `requests`,
+   request time), F1 (RSS grows monotonically) and, roughly, that something delays even
+   trivial requests (the `/health` tail with a low median — both F2 and F6 can cause it,
+   so the tail alone does not say which). A profile is truly needed to pinpoint the
+   *place*: F2 (which function
+   eats the processor — `_sepia_naive`), `fetch_image` as the source of the block (F6)
+   and the line `images.py:91` (F1, via tracemalloc/memray); a stopwatch alone will not tell
+   you where to look.

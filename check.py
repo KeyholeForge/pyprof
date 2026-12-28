@@ -762,13 +762,25 @@ def check_ex15() -> str:
 
 
 def check_ex16() -> str:
-    """Ex. 16: the final challenge — your own diagnosis BEFORE checking the key."""
+    """Ex. 16: the final challenge — your own diagnosis BEFORE checking the key.
+
+    Checks only the form of profiles/ex16_diagnosis.md: min. 200 characters and min. 8
+    arrows (`→` or `->`: "symptom → evidence → hypothesis" for each of the 4 symptoms).
+    It does not check the content.
+    """
     text = _read_artifact("ex16_diagnosis.md")
-    if text.count("→") < 4:
-        raise Fail("profiles/ex16_diagnosis.md: for each of the 4 symptoms write \"symptom → evidence → hypothesis\" (min. 4 arrows →).")
+    arrows = text.count("→") + text.count("->")
+    if len(text.strip()) < 200 or arrows < 8:
+        raise Fail(
+            "profiles/ex16_diagnosis.md: for each of the 4 symptoms write \"symptom → evidence → hypothesis\" "
+            f"(min. 8 arrows → or ->, found {arrows}; min. 200 characters)."
+        )
     if not (REPO_ROOT / "solutions" / "ex16_answers.md").exists():
         raise Fail("Missing solutions/ex16_answers.md (a course error, please report it).")
-    return "profiles/ex16_diagnosis.md saved (your diagnosis)"
+    return (
+        f"profiles/ex16_diagnosis.md saved ({arrows} arrows, {len(text.strip())} characters; "
+        "the form was checked, not the content — compare it with the key yourself)"
+    )
 
 
 CHECKS = {
