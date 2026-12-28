@@ -531,3 +531,40 @@ mode) and the disk exercise 14.
    step 5). The real cost depends on the disk: with an SSD that protects its
    cache against power loss, or in RAM (tmpfs), even a Linux `fsync` is usually
    cheap.
+
+## Exercise 15 — Comparing profiles
+
+1. Because the `version` tag is set at process startup (a repeated `configure()` in a
+   running process is refused: it returns `False`), and you have one instance: in a
+   single process you cannot have the code with `_sepia_naive` and without it at the
+   same time. The comparison requires two SEPARATE runs (a restart between them), not
+   two tags at once. With two instances running side by side, each with its own
+   `version` (e.g. a canary deployment), a simultaneous comparison is possible; that is
+   not this setup.
+2. E.g. inject the `version` tag automatically from the commit hash/release number
+   in the CI/CD pipeline (instead of manually editing `tags={}` in the code),
+   so that EVERY deployment tags itself with no manual work.
+3. Not directly — the CPU profile shows WHERE the time is spent, but it does not
+   say WHETHER that is because the code changed or because the data
+   (the size/number of images) changed; you would additionally have to compare the
+   characteristics of the traffic and data between the periods (e.g. request counts per
+   scenario from loadgen, the sizes of the uploaded images). The profile can give a
+   hint: a frame that was absent before (here `_sepia_naive`) points to a different code
+   path, but data can also select a code path, so check the traffic too. In this
+   exercise you know the cause from your own change; the profile and the traffic only
+   have to be consistent with it.
+4. Because the two runs can have a different number of requests and a different
+   total sample weight: seconds depend on the load, while a function's share of the
+   samples of its version shows where that version spends its sampled time (in cpu
+   mode: time with the GIL held). A function that is not called in one version
+   (here `_sepia_naive` in `v2-fixed`) has zero there in the returned profile. A
+   smaller share of another function can come from a larger profile total, a
+   smaller Self weight, or both, and a smaller Self weight need not mean a faster
+   function: it may have run fewer times (with a fixed concurrency, a slower
+   version can complete fewer operations overall) or processed different inputs.
+   So read the shares next to both weights and the request counts per scenario.
+   With 4× fewer requests, comparing seconds alone would mix two things: a function
+   can show fewer seconds just because it ran fewer times. Self seconds divided by
+   the operations recorded by loadgen is a descriptive ratio for that run, not the
+   cost of a call or of a request that runs this function; the profile can also
+   include the upload of the pool, which loadgen does not count in its summary.
