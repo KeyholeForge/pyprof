@@ -207,13 +207,41 @@ def check_ex04() -> str:
     )
 
 
+def _sepia_fixed() -> bool:
+    """Czy app/images.py liczy sepię przez Pillow (ćwiczenia 05 i 15), na podstawie kodu.
+
+    True, gdy `apply_filter` (wprost albo w wołanej tam funkcji pomocniczej) zawiera
+    wywołanie `.convert(..., matrix=SEPIA_MATRIX)` i nic w module nie woła
+    `_sepia_naive`. Komentarze i docstringi się nie liczą; sama funkcja może zostać.
+    """
+    import ast
+
+    tree = ast.parse(_read(APP_DIR / "images.py"))
+    funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+    def called(call):
+        return getattr(call.func, "id", getattr(call.func, "attr", None))
+
+    def calls_in(node):
+        return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
+
+    def pillow_sepia(call):
+        return called(call) == "convert" and any(
+            k.arg == "matrix" and getattr(k.value, "id", None) == "SEPIA_MATRIX" for k in call.keywords
+        )
+
+    naive = [c for c in calls_in(tree) if called(c) == "_sepia_naive"]
+    in_apply = calls_in(funcs["apply_filter"]) if "apply_filter" in funcs else []
+    helpers = {called(c) for c in in_apply if called(c) in funcs and called(c) != "apply_filter"}
+    pillow = any(pillow_sepia(c) for c in in_apply) or any(
+        pillow_sepia(c) for h in helpers for c in calls_in(funcs[h])
+    )
+    return pillow and not naive
+
+
 def check_ex05() -> str:
     """Ćw. 05: naprawa naiwnej sepii — Image.convert(matrix=...) zamiast pętli."""
-    src = _read(APP_DIR / "images.py")
-    # Uwaga: NIE sprawdzamy samego 'convert("RGB", matrix=' — ten fragment
-    # występuje też w docstringu _sepia_naive jako opis naprawy (fałszywy PASS
-    # na niezmienionym kodzie). Szukamy konkretnie użycia SEPIA_MATRIX w kodzie.
-    if "matrix=SEPIA_MATRIX" not in src:
+    if not _sepia_fixed():
         raise Fail(
             "app/images.py wciąż liczy sepię naiwną pętlą Pythona — zamień "
             "wywołanie _sepia_naive(img) na img.convert(\"RGB\", "
@@ -700,29 +728,7 @@ def check_ex15() -> str:
     `Before version: …` i `After version: …` oraz próbki cpu dokładnie tej pary w
     Pyroscope z ostatniej godziny. Nie sprawdza, czy wnioski w notatce są trafne.
     """
-    import ast
-
-    tree = ast.parse(_read(APP_DIR / "images.py"))
-    funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-
-    def called(call):
-        return getattr(call.func, "id", getattr(call.func, "attr", None))
-
-    def calls_in(node):
-        return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
-
-    def pillow_sepia(call):
-        return called(call) == "convert" and any(
-            k.arg == "matrix" and getattr(k.value, "id", None) == "SEPIA_MATRIX" for k in call.keywords
-        )
-
-    naive = [c for c in calls_in(tree) if called(c) == "_sepia_naive"]
-    in_apply = calls_in(funcs["apply_filter"]) if "apply_filter" in funcs else []
-    helpers = {called(c) for c in in_apply if called(c) in funcs and called(c) != "apply_filter"}
-    pillow = any(pillow_sepia(c) for c in in_apply) or any(
-        pillow_sepia(c) for h in helpers for c in calls_in(funcs[h])
-    )
-    if naive or not pillow:
+    if not _sepia_fixed():
         raise Fail(
             "app/images.py: w apply_filter gałąź sepia powinna znów używać Pillow "
             "(img.convert(\"RGB\", matrix=SEPIA_MATRIX), wprost albo przez wołaną tam funkcję pomocniczą) "
@@ -731,14 +737,16 @@ def check_ex15() -> str:
     text = _read_artifact("ex15_comparison.md")
     pair = {}
     for key in ("Before version", "After version"):
-        found = re.search(rf"^[ \t>*_-]*{key}[*_ \t]*:[*_ \t]*`?([A-Za-z0-9][A-Za-z0-9._-]*)`?", text, re.M | re.I)
-        if found:
-            pair[key] = found.group(1)
+        # Wartością jest cała reszta wiersza; dwie różne wartości jednego klucza są niejednoznaczne.
+        lines = re.findall(rf"^[ \t>*_-]*{key}[*_ \t]*:[*_ \t]*(.*)$", text, re.M | re.I)
+        values = {line.strip(" \t*`") for line in lines}
+        if len(values) == 1 and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value := values.pop()):
+            pair[key] = value
     if len(text) < 200 or len(pair) < 2 or pair["Before version"] == pair["After version"]:
         raise Fail(
             "profiles/ex15_comparison.md: opisz porównanie (min. 200 znaków) i podaj porównaną "
             "parę w dwóch wierszach, np. `Before version: v2-fixed` i "
-            "`After version: v1-regressed` (dwie różne wartości) — krok 9."
+            "`After version: v1-regressed` (dwie różne wartości, jeden wiersz na klucz, po dwukropku sama wartość) — krok 9."
         )
     since = time.time() - 3600
     for version in (pair["Before version"], pair["After version"]):
