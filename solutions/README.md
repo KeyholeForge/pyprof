@@ -84,4 +84,4 @@ Introduced by instruction / demonstrations:
 
 The final (ex. 16): F1 + F2 + F3 (a+b) + F6 (occasional blocking); F4 fixed.
 The key with numbers: `ex16_answers.md`. Questions and answers: `review_questions_answers.md`;
-graduated hints: `hints/`; the skills map and audience variants: `todo.md`.
+graduated hints: `hints/`.

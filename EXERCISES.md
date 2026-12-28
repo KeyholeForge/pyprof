@@ -25,8 +25,7 @@ After finishing the course you can:
 - diagnose an incident with several flaws at once ONLY through tools, choosing the tool for the kind of waiting and separating overlapping symptoms (ex. 16)
 
 <!-- This map WAS WRITTEN BEFORE the list of exercises and determined their number
-     (METODYKA §5). Every exercise builds at least one skill from the map. Full
-     description: solutions/todo.md -->
+     (METODYKA §5). Every exercise builds at least one skill from the map. -->
 
 ## Exercises
 
