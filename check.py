@@ -691,11 +691,70 @@ def check_ex14() -> str:
 
 
 def check_ex15() -> str:
-    """Ćw. 15: porównanie profili w czasie (tag version) — notatki zapisane."""
+    """Ćw. 15: porównanie profili w czasie (tag version).
+
+    Statyczna kontrola naprawy sepii: w `apply_filter` (wprost albo w funkcji
+    pomocniczej tam wołanej) wzorzec wywołania `.convert(..., matrix=SEPIA_MATRIX)` i
+    brak wywołania `_sepia_naive` w całym module (wywołania, nie komentarze ani
+    docstringi). Filtra nie uruchamia. Potem notatka: porównana para w wierszach
+    `Before version: …` i `After version: …` oraz próbki cpu dokładnie tej pary w
+    Pyroscope z ostatniej godziny. Nie sprawdza, czy wnioski w notatce są trafne.
+    """
+    import ast
+
+    tree = ast.parse(_read(APP_DIR / "images.py"))
+    funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+    def called(call):
+        return getattr(call.func, "id", getattr(call.func, "attr", None))
+
+    def calls_in(node):
+        return [n for n in ast.walk(node) if isinstance(n, ast.Call)]
+
+    def pillow_sepia(call):
+        return called(call) == "convert" and any(
+            k.arg == "matrix" and getattr(k.value, "id", None) == "SEPIA_MATRIX" for k in call.keywords
+        )
+
+    naive = [c for c in calls_in(tree) if called(c) == "_sepia_naive"]
+    in_apply = calls_in(funcs["apply_filter"]) if "apply_filter" in funcs else []
+    helpers = {called(c) for c in in_apply if called(c) in funcs and called(c) != "apply_filter"}
+    pillow = any(pillow_sepia(c) for c in in_apply) or any(
+        pillow_sepia(c) for h in helpers for c in calls_in(funcs[h])
+    )
+    if naive or not pillow:
+        raise Fail(
+            "app/images.py: w apply_filter gałąź sepia powinna znów używać Pillow "
+            "(img.convert(\"RGB\", matrix=SEPIA_MATRIX), wprost albo przez wołaną tam funkcję pomocniczą) "
+            "i nie wołać _sepia_naive(img) — krok 9."
+        )
     text = _read_artifact("ex15_comparison.md")
-    if "version" not in text or len(text) < 200:
-        raise Fail("profiles/ex15_comparison.md: opisz porównanie tagu `version` (min. 200 znaków, wspomnij `version`).")
-    return "profiles/ex15_comparison.md: opis porównania wersji"
+    pair = {}
+    for key in ("Before version", "After version"):
+        found = re.search(rf"^[ \t>*_-]*{key}[*_ \t]*:[*_ \t]*`?([A-Za-z0-9][A-Za-z0-9._-]*)`?", text, re.M | re.I)
+        if found:
+            pair[key] = found.group(1)
+    if len(text) < 200 or len(pair) < 2 or pair["Before version"] == pair["After version"]:
+        raise Fail(
+            "profiles/ex15_comparison.md: opisz porównanie (min. 200 znaków) i podaj porównaną "
+            "parę w dwóch wierszach, np. `Before version: v2-fixed` i "
+            "`After version: v1-regressed` (dwie różne wartości) — krok 9."
+        )
+    since = time.time() - 3600
+    for version in (pair["Before version"], pair["After version"]):
+        selector = f'service_name="pixelforge",tryb="cpu",version="{version}"'
+        if _pyroscope_samples(selector, since) == 0:
+            raise Fail(
+                f"Pyroscope nie ma próbek cpu z version=\"{version}\" z ostatniej godziny — "
+                "przeprowadź oba przebiegi ponownie (kroki 3–9, restart przed każdym; jeśli używasz "
+                "nowych wartości `version`, popraw parę w notatce) i odczekaj ok. 20 s po ruchu."
+            )
+    return (
+        "app/images.py: apply_filter ma wzorzec wywołania Pillow dla sepii i nie woła _sepia_naive "
+        "(kontrola statyczna, filtr nie był uruchamiany); profiles/ex15_comparison.md podaje parę "
+        f"{pair['Before version']} → {pair['After version']}; Pyroscope ma próbki cpu obu "
+        "z ostatniej godziny"
+    )
 
 
 def check_ex16() -> str:

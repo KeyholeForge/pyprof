@@ -524,3 +524,39 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    5). Realny koszt zależy od dysku: na SSD, który chroni swój cache przed
    zanikiem zasilania, albo w RAM (tmpfs) nawet linuksowy `fsync` jest zwykle
    tani.
+
+## Ćwiczenie 15 — Porównywanie profili
+
+1. Bo tag `version` ustawia się przy starcie procesu (ponowne `configure()` w
+   działającym procesie jest odrzucane: zwraca `False`), a masz jedną instancję: w
+   jednym procesie nie da się mieć jednocześnie kodu z `_sepia_naive` i bez niego.
+   Porównanie wymaga dwóch OSOBNYCH przebiegów (restart między nimi), a nie dwóch
+   tagów naraz. Przy dwóch instancjach działających obok siebie, każdej z własnym
+   `version` (np. wdrożenie canary), porównanie równoczesne jest możliwe; to nie jest
+   ten układ.
+2. Np. wstrzykiwać tag `version` automatycznie z hasha commita/numeru
+   release'u w pipeline CI/CD (zamiast ręcznie edytować `tags={}` w kodzie),
+   żeby KAŻDE wdrożenie samo się otagowało bez ręcznej pracy.
+3. Nie wprost — profil CPU pokazuje GDZIE jest spędzany czas, ale nie
+   mówi, CZY to dlatego, że kod się zmienił, czy dlatego, że dane
+   (rozmiar/liczba obrazów) się zmieniły; trzeba by dodatkowo porównać
+   charakterystykę ruchu i danych między okresami (np. liczby żądań per scenariusz
+   z loadgenu, rozmiary wgrywanych obrazów). Profil może dać wskazówkę: ramka,
+   której wcześniej nie było (tu `_sepia_naive`), wskazuje inną ścieżkę kodu, ale
+   ścieżkę kodu mogą wybierać też dane, więc sprawdź także ruch. W tym ćwiczeniu
+   przyczynę znasz z własnej zmiany; profil i ruch mają być z nią tylko zgodne.
+4. Bo oba przebiegi mogą mieć inną liczbę żądań i inną łączną wagę próbek: sekundy
+   zależą od obciążenia, a udział funkcji w próbkach jej wersji pokazuje, na co ta
+   wersja wydaje próbkowany czas (w trybie cpu: czas z GIL). Funkcja niewołana w
+   jednej wersji (tu `_sepia_naive` w `v2-fixed`) ma tam zero w zwróconym profilu.
+   Mniejszy udział innej funkcji może wynikać z większej wagi całego profilu,
+   mniejszej wagi Self lub obu zmian, a mniejsza waga Self nie musi oznaczać, że
+   funkcja działa szybciej: mogła wykonać się rzadziej (przy stałej współbieżności
+   wolniejsza wersja może ukończyć mniej operacji łącznie) albo przetworzyć inne
+   dane. Dlatego czytaj udziały obok obu wag i liczb żądań per scenariusz. Przy 4×
+   mniejszej liczbie żądań porównanie samych sekund mieszałoby dwie rzeczy:
+   funkcja może mieć mniej sekund tylko dlatego, że wykonała się mniej razy.
+   Sekundy Self podzielone przez liczbę operacji raportowanych przez loadgen to
+   wskaźnik opisowy przebiegu, nie koszt wywołania ani żądania wykonującego tę
+   funkcję; profil może obejmować też wgrywanie puli, którego nie ma w
+   podsumowaniu generatora.
