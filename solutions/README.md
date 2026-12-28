@@ -82,4 +82,4 @@ Wprowadzane instrukcją / demonstracje:
 
 Finał (ćw. 16): W1 + W2 + W3 (a+b) + W6 (rzadka blokada); W4 naprawione.
 Klucz z liczbami: `ex16_odpowiedzi.md`. Pytania i odpowiedzi: `pytania_odpowiedzi.md`;
-stopniowane podpowiedzi: `hints/`; mapa umiejętności i warianty odbiorcy: `todo.md`.
+stopniowane podpowiedzi: `hints/`.

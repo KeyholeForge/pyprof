@@ -25,8 +25,7 @@ Po ukończeniu kursu umiesz:
 - zdiagnozować incydent z wieloma wadami naraz WYŁĄCZNIE przez narzędzia, dobierając narzędzie do rodzaju czekania i rozdzielając nakładające się objawy (ćw. 16)
 
 <!-- Ta mapa POWSTAŁA PRZED listą ćwiczeń i wyznaczyła ich liczbę (METODYKA §5).
-     Każde ćwiczenie buduje co najmniej jedną umiejętność z mapy. Pełny opis:
-     solutions/todo.md -->
+     Każde ćwiczenie buduje co najmniej jedną umiejętność z mapy. -->
 
 ## Ćwiczenia
 
