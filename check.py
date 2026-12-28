@@ -758,13 +758,25 @@ def check_ex15() -> str:
 
 
 def check_ex16() -> str:
-    """Ćw. 16: finałowy challenge — własna diagnoza PRZED sprawdzeniem klucza."""
+    """Ćw. 16: finałowy challenge — własna diagnoza PRZED sprawdzeniem klucza.
+
+    Sprawdza tylko formę profiles/ex16_diagnosis.md: min. 200 znaków i min. 8 strzałek
+    (`→` albo `->`: „objaw → ślad → hipoteza" dla każdego z 4 objawów). Treści nie
+    sprawdza.
+    """
     text = _read_artifact("ex16_diagnosis.md")
-    if text.count("→") < 4:
-        raise Fail("profiles/ex16_diagnosis.md: dla każdego z 4 objawów zapisz „objaw → ślad → hipoteza\" (min. 4 strzałki →).")
+    arrows = text.count("→") + text.count("->")
+    if len(text.strip()) < 200 or arrows < 8:
+        raise Fail(
+            "profiles/ex16_diagnosis.md: dla każdego z 4 objawów zapisz „objaw → ślad → hipoteza\" "
+            f"(min. 8 strzałek → albo ->, jest {arrows}; min. 200 znaków)."
+        )
     if not (REPO_ROOT / "solutions" / "ex16_odpowiedzi.md").exists():
         raise Fail("Brak solutions/ex16_odpowiedzi.md (błąd budowy kursu, zgłoś).")
-    return "profiles/ex16_diagnosis.md zapisany (Twoja diagnoza)"
+    return (
+        f"profiles/ex16_diagnosis.md zapisany ({arrows} strzałek, {len(text.strip())} znaków; "
+        "sprawdzona forma, nie treść — porównaj ją sam z kluczem)"
+    )
 
 
 CHECKS = {

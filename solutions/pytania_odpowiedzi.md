@@ -560,3 +560,28 @@ porównać 1:1 z udziałami z trybu CPU) i ćwiczenie 14 o dysku.
    wskaźnik opisowy przebiegu, nie koszt wywołania ani żądania wykonującego tę
    funkcję; profil może obejmować też wgrywanie puli, którego nie ma w
    podsumowaniu generatora.
+
+## Ćwiczenie 16 — Finał
+
+Pytania w tym ćwiczeniu dotyczą Twojego WŁASNEGO procesu diagnozy — nie ma
+jednej poprawnej odpowiedzi. Punkty odniesienia:
+1. Najtrudniej rozdzielić wady o nakładających się objawach. W tym finale ogon
+   `/health` ma co najmniej dwa możliwe źródła: sepię (W2), której wątki puli trzymają
+   GIL, i W6, która blokuje pętlę zdarzeń na 0,3 s naraz. W moim teście izolującym ogon
+   bez W2 nadal był, a bez W6 był mniej więcej taki jak w finale — więc ogon nie pokazuje,
+   że W6 jest obecna. Rozdziela je profil: W2 widać w cpu i wall, W6 tylko
+   w wall (`fetch_image`). Druga pułapka: W1 w ogóle nie ma sygnału w fazie A — bez
+   osobnej fazy pamięciowej wniosek „pamięć jest w porządku" byłby fałszywy.
+2. Żadne jedno narzędzie nie wystarczy. Pyroscope w wall jest najbliżej
+   „uniwersalnego" (pokazuje CPU i blokady na wątku), ale nie przypisuje czekania na
+   `await` do czekającego żądania (W3: tam rozstrzyga licznik połączeń i czas), nie wskaże wzrostu pamięci
+   w czasie (W1: RSS i `tracemalloc`/memray) i nie powie sam, które wady dają objaw
+   o więcej niż jednej możliwej przyczynie (potrzebny test izolujący z pomiarem
+   `/health`).
+3. Bez profilera wykryjesz: W3 (licznik połączeń `accepts` ≈ `requests`, czas
+   żądania), W1 (RSS rośnie monotonicznie) i z grubsza to, że coś opóźnia nawet
+   trywialne żądania (ogon `/health` przy niskiej medianie — mogą go dać i W2, i W6,
+   więc sam ogon nie mówi która). Profilu realnie wymaga wskazanie *miejsca*: W2
+   (która funkcja
+   zjada procesor — `_sepia_naive`), `fetch_image` jako źródło blokady (W6) i linia
+   `images.py:90` (W1, przez tracemalloc/memray); sam stoper nie powie, gdzie szukać.
